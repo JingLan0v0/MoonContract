@@ -1,0 +1,38 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "JingLan0v0/contract"
+
+// Values
+pub fn compare(Contract, Contract) -> Array[Finding]
+
+pub fn execute(Json) -> (Json, Bool) raise ContractError
+
+pub fn parse_contract(Json) -> Contract raise ContractError
+
+pub fn parse_json(String) -> Json raise ContractError
+
+pub fn validate(Contract, Json) -> Array[Violation]
+
+// Errors
+pub(all) suberror ContractError {
+  ContractError(String)
+}
+
+// Types and methods
+pub struct Contract {
+  // private fields
+}
+
+pub(all) struct Finding {
+  field : String
+  reason : String
+  witness : Json
+}
+
+pub(all) struct Violation {
+  field : String
+  reason : String
+}
+
+// Type aliases
+
+// Traits
