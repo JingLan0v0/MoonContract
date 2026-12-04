@@ -1,0 +1,42 @@
+{
+  "mode": "compare",
+  "source": {
+    "fields": {
+      "port": {
+        "type": "int",
+        "required": true,
+        "min": 1,
+        "max": 9
+      },
+      "mode": {
+        "type": "string",
+        "allowed": [
+          "safe",
+          "fast"
+        ]
+      }
+    },
+    "open": false
+  },
+  "target": {
+    "fields": {
+      "port": {
+        "type": "int",
+        "required": true,
+        "min": 1,
+        "max": 9
+      },
+      "mode": {
+        "type": "string",
+        "allowed": [
+          "safe",
+          "fast"
+        ]
+      },
+      "alias": {
+        "type": "string"
+      }
+    },
+    "open": false
+  }
+}
