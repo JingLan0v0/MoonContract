@@ -10,27 +10,48 @@ fn finding_json(finding : Finding) -> Json {
 }
 
 ///|
+fn compatibility(findings : Array[Finding]) -> Json {
+  Json::object(
+    Map([
+      ("compatible", Json::boolean(findings.is_empty())),
+      ("findings", Json::array(findings.map(finding_json))),
+    ]),
+  )
+}
+
+///|
 pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
   let request = object(value, "request")
-  match request.get("mode") {
-    Some(String("compare")) => {
+  guard request.get("mode") is Some(String(mode)) else {
+    raise ContractError("mode must be compare, both, or validate")
+  }
+  match mode {
+    "compare" | "both" => {
       keys(request, ["mode", "source", "target"])
       guard request.get("source") is Some(a) && request.get("target") is Some(b) else {
         raise ContractError("compare requires source and target")
       }
-      let findings = compare(parse_contract(a), parse_contract(b))
-      let passed = findings.is_empty()
-      (
-        Json::object(
-          Map([
-            ("compatible", Json::boolean(passed)),
-            ("findings", Json::array(findings.map(finding_json))),
-          ]),
-        ),
-        passed,
-      )
+      let source = parse_contract(a)
+      let target = parse_contract(b)
+      let forward = compare(source, target)
+      if mode == "compare" {
+        (compatibility(forward), forward.is_empty())
+      } else {
+        let reverse = compare(target, source)
+        let passed = forward.is_empty() && reverse.is_empty()
+        (
+          Json::object(
+            Map([
+              ("compatible", Json::boolean(passed)),
+              ("source_to_target", compatibility(forward)),
+              ("target_to_source", compatibility(reverse)),
+            ]),
+          ),
+          passed,
+        )
+      }
     }
-    Some(String("validate")) => {
+    "validate" => {
       keys(request, ["mode", "contract", "record"])
       guard request.get("contract") is Some(declaration) &&
         request.get("record") is Some(record) else {
@@ -56,6 +77,6 @@ pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
         passed,
       )
     }
-    _ => raise ContractError("mode must be compare or validate")
+    _ => raise ContractError("mode must be compare, both, or validate")
   }
 }
