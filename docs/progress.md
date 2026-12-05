@@ -1,3 +1,8 @@
+# MoonContract 0.1.12
+
+Published on 2026-12-06. Thirteen CLI fixtures passed. The same six records were rehearsed with the old rules on 0.1.11 and with explicit null replacement on 0.1.12. The new rule raised readiness from three to four records. The null value was replaced after rename in target units. Missing values still used the independent default. Exact numeric conversions, zero, nonzero remainders and target violations kept their existing outcomes.
+See [acceptance evidence](acceptance.md) for the verified source, package and install.
+
 # MoonContract 0.1.11
 
 Published on 2026-12-06. Twelve CLI fixtures passed. The same nullable migration manifest was rejected as invalid by 0.1.10. In 0.1.11, three of five records were ready. Explicit null survived rename, a present integer was converted, and an absent field received the default. The other records had a nonzero remainder or violated the target range. Replaying the compatibility findings confirmed that removing nullability breaks existing null-valued records.

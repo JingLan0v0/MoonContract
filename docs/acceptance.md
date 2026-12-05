@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.12 publication on 2026-12-06
+
+The release source was `15e6fc65331277461720288faa1629d701f7ccdb`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47548650318)
+passed on Windows and Ubuntu. All 40 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Thirteen CLI fixtures passed. The same six records were rehearsed with the old rules on 0.1.11 and with explicit null replacement on 0.1.12. The new rule raised readiness from three to four records. The null value was replaced after rename in target units. Missing values still used the independent default. Exact numeric conversions, zero, nonzero remainders and target violations kept their existing outcomes.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.12) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.12.zip)
+matched the publisher archive and registry SHA-256 `a569ce451015df1a44b1e23c0a31ec5f33398c97e49cb7d23792310d647142d1`.
+Registry publication timestamp: 2026-12-05T17:35:38.005317+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer confirmed distinct null replacement, defaults and ordinary numeric conversion.
+
 ## Mooncakes 0.1.11 publication on 2026-12-06
 
 The release source was `59e88fdf83286c00d97b47a8109ea92dd58431f3`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47548100003)
