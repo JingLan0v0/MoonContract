@@ -1,0 +1,48 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "fields": {
+      "cacheTtlMs": {
+        "type": "int",
+        "nullable": true
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "cache_ttl_s": {
+        "type": "int",
+        "required": true,
+        "nullable": true,
+        "min": 0,
+        "max": 60
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "cacheTtlMs": "cache_ttl_s"
+    },
+    "divide": {
+      "cacheTtlMs": 1000
+    },
+    "defaults": {
+      "cache_ttl_s": 15
+    }
+  },
+  "records": [
+    {
+      "cacheTtlMs": null
+    },
+    {
+      "cacheTtlMs": 30000
+    },
+    {},
+    {
+      "cacheTtlMs": 30500
+    },
+    {
+      "cacheTtlMs": 120000
+    }
+  ]
+}

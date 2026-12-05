@@ -19,6 +19,7 @@ priv enum Domain {
 ///|
 priv struct Field {
   required : Bool
+  nullable : Bool
   domain : Domain
 }
 
@@ -116,7 +117,7 @@ fn decode_field(value : Json) -> Field raise ContractError {
   let obj = object(value, "field")
   let domain = match obj.get("type") {
     Some(String("int")) => {
-      keys(obj, ["type", "required", "min", "max"])
+      keys(obj, ["type", "required", "nullable", "min", "max"])
       let low = integer_bound(obj.get("min"), -1000000)
       let high = integer_bound(obj.get("max"), 1000000)
       if low > high {
@@ -125,16 +126,20 @@ fn decode_field(value : Json) -> Field raise ContractError {
       Integer(low, high)
     }
     Some(String("string")) => {
-      keys(obj, ["type", "required", "allowed"])
+      keys(obj, ["type", "required", "nullable", "allowed"])
       Text(enum_values(obj.get("allowed")))
     }
     Some(String("bool")) => {
-      keys(obj, ["type", "required"])
+      keys(obj, ["type", "required", "nullable"])
       Flag
     }
     _ => raise ContractError("unknown field type")
   }
-  { required: boolean_option(obj.get("required"), "required"), domain, }
+  {
+    required: boolean_option(obj.get("required"), "required"),
+    nullable: boolean_option(obj.get("nullable"), "nullable"),
+    domain,
+  }
 }
 
 ///|
@@ -191,6 +196,15 @@ fn accepts(domain : Domain, value : Json) -> Bool {
 }
 
 ///|
+fn accepts_value(field : Field, value : Json) -> Bool {
+  if value is Null {
+    field.nullable
+  } else {
+    accepts(field.domain, value)
+  }
+}
+
+///|
 pub(all) struct Violation {
   field : String
   reason : String
@@ -209,7 +223,7 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
         violations.push({ field: name, reason: "required", })
       Some(value) => {
         known += 1
-        if !accepts(field.domain, value) {
+        if !accepts_value(field, value) {
           violations.push({ field: name, reason: "value_outside_domain", })
         }
       }

@@ -30,7 +30,12 @@ fn outside_enum(values : EnumValues) -> Json {
 }
 
 ///|
-fn difference(source : Domain, target : Domain) -> Json? {
+fn difference(source_field : Field, target_field : Field) -> Json? {
+  if source_field.nullable && !target_field.nullable {
+    return Some(Json::null())
+  }
+  let source = source_field.domain
+  let target = target_field.domain
   if source is Text(Some(old)) && target is Text(Some(new)) {
     let values = old.sorted
     let allowed = new.sorted
@@ -109,19 +114,25 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
     }
     match previous {
       Some(field) =>
-        if difference(field.domain, next.domain) is Some(value) {
+        if difference(field, next) is Some(value) {
           findings.push({
             field: name,
             reason: "narrowed_domain",
             witness: make_witness(Some((name, value))),
           })
         }
-      None if source.open =>
+      None if source.open => {
+        let rejected = if next.nullable {
+          Json::array([])
+        } else {
+          Json::null()
+        }
         findings.push({
           field: name,
           reason: "previously_unrestricted",
-          witness: make_witness(Some((name, Json::null()))),
+          witness: make_witness(Some((name, rejected))),
         })
+      }
       None => ()
     }
   }

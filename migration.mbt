@@ -141,7 +141,7 @@ fn read_migration(
   }
   for name in defaults.keys() {
     guard target.fields.get(name) is Some(field) &&
-      accepts(field.domain, defaults[name]) else {
+      accepts_value(field, defaults[name]) else {
       raise ContractError(
         "default must match its declared target field: " + name,
       )

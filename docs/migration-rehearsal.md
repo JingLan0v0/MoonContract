@@ -11,6 +11,7 @@
 | `rehearse-remap-enum.json` | 改名同时转换旧值，报告仍无对应规则的旧值 | `fast` 映射为 `balanced`，`balanced` 映射为 `quiet`。3/4 就绪，退出 1。 |
 | `rehearse-scale-integer.json` | 改名并将秒换为毫秒，保留目标单位的默认值 | 正、负和零按比例换算。4/5 就绪，越界项由新契约拒绝。 |
 | `rehearse-divide-integer.json` | 将毫秒转成整数秒，识别无法整除的旧值 | 4/7 就绪。正负余数均返回 `inexact_division`，整除后越界仍由目标契约拒绝。 |
+| `rehearse-nullable.json` | 区分缓存超时的显式禁用、数值和缺省值 | 3/5 就绪。`null` 保留，30,000 ms 换成 30 s，缺席项填 15 s。 |
 
 从仓库根目录构建 `moon build cmd/main --target js --release --deny-warn`，再运行 `node _build/js/release/build/cmd/main/main.js examples/rehearse-blocked.json`。生产接入可用退出码阻断部署，并按报告的零起始记录索引定位原配置。
 
@@ -29,6 +30,10 @@
 每个原值精确乘一次。换算后超出目标范围的记录返回 `target_rejected`，不会产生回绕数值。默认值按目标单位提供，未出现在记录中的字段由原有默认值规则处理。
 
 反向换算可用 `migration.divide`，例如 `"divide": {"offsetMilliseconds": 1000}`。除数和字段要求与倍率相同。不能整除时，该条记录返回 `inexact_division`，`details` 给出目标字段名。整除后的结果继续接受新契约校验。同一字段只能指定乘法或除法其中之一。
+
+## 区分显式空值和字段缺席
+
+在字段声明中设置 `"nullable": true` 可接受 `null`。数值换算和字符串映射只作用于对应类型的值。示例中 `null` 表示关闭缓存超时，改名后仍保留这个值。默认值只用于缺席的目标字段，目标声明允许空值时也可以配置 `null` 作为默认值。`required` 仍要求字段出现。若新版本去掉可空选项，兼容性检查会给出带显式空值的反例。
 
 ## CI 诊断输出
 

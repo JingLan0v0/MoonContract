@@ -142,5 +142,58 @@ export function verify({ check, file, fixture }) {
   const diagnosticDivision = check({ ...divided, report: 'diagnostics' }, 1);
   assert.equal(diagnosticDivision.records[0].details, null);
   assert.equal(diagnosticDivision.records[3].details, 'offset_s');
-  return { fixtureFiles: 11, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
+  const nullableRecipe = fixture('rehearse-nullable');
+  const nullableReport = file('rehearse-nullable', 1);
+  assert.deepEqual([nullableReport.passed, nullableReport.total], [3, 5]);
+  assert.deepEqual(nullableReport.records.map(row => [row.outcome, row.details]), [
+    ['ready', { cache_ttl_s: null }],
+    ['ready', { cache_ttl_s: 30 }],
+    ['ready', { cache_ttl_s: 15 }],
+    ['inexact_division', 'cache_ttl_s'],
+    ['target_rejected', [{ field: 'cache_ttl_s', reason: 'value_outside_domain' }]],
+  ]);
+  const requiredNullable = nullableRecipe.target;
+  const requiredValue = { fields: { cache_ttl_s: { type: 'int', required: true, min: 0, max: 60 } } };
+  const openOld = { fields: {}, open: true };
+  const openNew = { fields: requiredNullable.fields, open: true };
+  const compareRecords = (source, target, expected = 0) =>
+    check({ mode: 'compare', source, target }, expected);
+  const validateRecord = (contract, record, expected = 0) =>
+    check({ mode: 'validate', contract, record }, expected);
+  assert.equal(compareRecords(requiredValue, requiredNullable).compatible, true);
+  const narrowing = compareRecords(requiredNullable, requiredValue, 1).findings;
+  assert.deepEqual(narrowing, [{
+    field: 'cache_ttl_s', reason: 'narrowed_domain', witness: { cache_ttl_s: null },
+  }]);
+  const unrestricted = compareRecords(openOld, openNew, 1).findings;
+  assert.deepEqual(unrestricted.map(row => row.reason), ['new_required', 'previously_unrestricted']);
+  assert.deepEqual(unrestricted[1].witness, { cache_ttl_s: [] });
+  for (const [from, to, findings] of [
+    [requiredNullable, requiredValue, narrowing],
+    [openOld, openNew, unrestricted],
+  ]) {
+    for (const { witness } of findings) {
+      assert.equal(validateRecord(from, witness).valid, true);
+      assert.equal(validateRecord(to, witness, 1).valid, false);
+    }
+  }
+  assert.deepEqual(validateRecord(requiredNullable, {}, 1).violations,
+    [{ field: 'cache_ttl_s', reason: 'required' }]);
+  assert.equal(validateRecord({ fields: {
+    label: { type: 'string', allowed: ['online'], nullable: true },
+    flag: { type: 'bool', nullable: true },
+  } }, { label: null, flag: null }).valid, true);
+  assert.match(validateRecord({ fields: { flag: { type: 'bool', nullable: 1 } } }, {}, 2),
+    /nullable must be boolean/);
+  const useNullDefault = {
+    ...nullableRecipe, records: [{}], migration: {
+      ...nullableRecipe.migration, defaults: { cache_ttl_s: null },
+    },
+  };
+  assert.deepEqual(check(useNullDefault).records[0].details, { cache_ttl_s: null });
+  assert.match(check({ ...useNullDefault, target: requiredValue }, 2), /default must match/);
+  return {
+    fixtureFiles: 12, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
+    openRecordFindings: open.findings.length,
+  };
 }

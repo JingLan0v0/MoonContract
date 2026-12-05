@@ -23,7 +23,7 @@ node _build/js/release/build/cmd/main/main.js examples/check-config.json
 
 ## 契约范围
 
-`fields` 必填，最多 64 个字段。每个字段指定 `type` 和可选的 `required`，默认可省略。整数类型 `int` 支持闭区间 `min` 和 `max`，默认范围 −1,000,000 至 1,000,000，文本输入采用十进制整数写法。字符串类型 `string` 支持有限集合 `allowed`。布尔类型为 `bool`。`open` 默认关闭，开启时未声明字段允许任意 JSON 值。未知契约关键字会报错。嵌套对象约束和任意 JSON Schema 在当前契约范围之外。
+`fields` 必填，最多 64 个字段。每个字段指定 `type`。`required: true` 要求字段出现，`nullable: true` 允许显式的 `null`。两项均默认关闭。整数类型 `int` 支持闭区间 `min` 和 `max`，默认范围 −1,000,000 至 1,000,000，文本输入采用十进制整数写法。字符串类型 `string` 支持有限集合 `allowed`。布尔类型为 `bool`。`open` 默认关闭，开启时未声明字段允许任意 JSON 值。未知契约关键字会报错。嵌套对象约束和任意 JSON Schema 在当前契约范围之外。
 
 ## 本地验证
 
