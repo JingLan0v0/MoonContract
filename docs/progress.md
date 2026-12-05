@@ -1,3 +1,8 @@
+# MoonContract 0.1.6
+
+Published on 2026-12-05. Eight CLI fixtures passed. The diagnostics example kept the verdict, record indexes and failure reasons while omitting successful migrated values. Explicit full output matched the default and invalid modes returned exit 2.
+See [acceptance evidence](acceptance.md) for the verified source, package and install.
+
 # MoonContract 0.1.5
 
 Published on 2026-12-05. The retired-field fixture accepted both records after applying the explicit drop rule. Without the rule, the target rejected the record retaining the legacy field. Both build modes also rejected duplicate, unknown, still-declared and conflicting drop rules. All seven CLI fixtures passed.

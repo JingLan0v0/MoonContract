@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.6 publication on 2026-12-05
+
+The release source was `2af299d13cd9114dc193096b1c971e74e57a4371`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47536127400)
+passed on Windows and Ubuntu. All 34 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Eight CLI fixtures passed. The diagnostics example kept the verdict, record indexes and failure reasons while omitting successful migrated values. Explicit full output matched the default and invalid modes returned exit 2.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.6) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.6.zip)
+matched the publisher archive and registry SHA-256 `0f8095118051b50a8314f3ff5f1a828f9e2bc0e88a3918d0973fb6814e01ef05`.
+Registry publication timestamp: 2026-12-05T15:26:20.454728+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer checked suppressed successful values and retained target rejection.
+
 ## Mooncakes 0.1.5 publication on 2026-12-05
 
 The release source was `b977a58cf9acf5ee21fd4ff8a6920e0327064a02`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47533442139)
