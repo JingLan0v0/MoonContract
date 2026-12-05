@@ -1,3 +1,8 @@
+# MoonContract 0.1.8
+
+Published on 2026-12-06. Ten CLI fixtures passed. The unit migration converted signed integers exactly, applied default values in the new unit and rejected target-range failures. Four of five example records were ready. The tests also checked an exact 1,000,000 result, a larger product, invalid factors and conflicting rules.
+See [acceptance evidence](acceptance.md) for the verified source, package and install.
+
 # MoonContract 0.1.7
 
 Published on 2026-12-06. Nine CLI fixtures passed. The choice migration renamed the field and applied each mapping once. Three of four records were ready, and the unmatched legacy choice received a target rejection. Invalid choices and contradictory rules were rejected.

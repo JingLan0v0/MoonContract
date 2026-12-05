@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.8 publication on 2026-12-06
+
+The release source was `205bec6ed40d37f36b61934d08d16af6e7b09e6f`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47544386406)
+passed on Windows and Ubuntu. All 36 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Ten CLI fixtures passed. The unit migration converted signed integers exactly, applied default values in the new unit and rejected target-range failures. Four of five example records were ready. The tests also checked an exact 1,000,000 result, a larger product, invalid factors and conflicting rules.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.8) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.8.zip)
+matched the publisher archive and registry SHA-256 `2dd1eeaad8b336e14eb905c9ed60ed772d2e8e4c5fcf8ac22f6086539732f447`.
+Registry publication timestamp: 2026-12-05T16:51:52.670733+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer checked exact negative scaling, target rejection, target-unit defaults and unchanged input.
+
 ## Mooncakes 0.1.7 publication on 2026-12-06
 
 The release source was `dbb68342041b0fcb0c26ba4b704f40157a5bbc85`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47543354607)
