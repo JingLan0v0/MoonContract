@@ -23,7 +23,7 @@ fn compatibility(findings : Array[Finding]) -> Json {
 pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
   let request = object(value, "request")
   guard request.get("mode") is Some(String(mode)) else {
-    raise ContractError("mode must be compare, both, or validate")
+    raise ContractError("mode must be compare, both, validate, or rehearse")
   }
   match mode {
     "compare" | "both" => {
@@ -51,6 +51,7 @@ pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
         )
       }
     }
+    "rehearse" => rehearse(request)
     "validate" => {
       keys(request, ["mode", "contract", "record"])
       guard request.get("contract") is Some(declaration) &&
@@ -77,6 +78,7 @@ pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
         passed,
       )
     }
-    _ => raise ContractError("mode must be compare, both, or validate")
+    _ =>
+      raise ContractError("mode must be compare, both, validate, or rehearse")
   }
 }

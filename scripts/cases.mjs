@@ -20,5 +20,20 @@ export function verify({ check, file, fixture }) {
   assert.deepEqual(open.findings.map(f => f.reason), ['previously_unrestricted', 'closed_record']);
   const invalid = check({ mode: 'validate', contract: { fields: { a: { type: 'string', min: 1 } } }, record: {} }, 2);
   assert.match(invalid, /unknown key min/);
-  return { fixtureFiles: 4, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
+  const states = file('rehearse-ready', 0);
+  assert.deepEqual([states.passed, states.total, states.ready], [2, 2, true]);
+  assert.equal(states.records[0].details.region, 'edge');
+  assert.equal(states.records[1].details.region, 'core');
+  assert.equal(states.records[0].details.timeout_s, 15);
+  const blocked = file('rehearse-blocked', 1);
+  assert.deepEqual(blocked.records.map(r => r.outcome), ['ready', 'target_rejected', 'rename_collision', 'source_rejected']);
+  assert.equal(blocked.records[1].details[0].field, 'timeout_s');
+  assert.equal(blocked.records[2].details, 'timeout_s');
+  const recipe = fixture('rehearse-ready');
+  assert.match(check({ ...recipe, migration: { defaults: { region: 7 } } }, 2), /default must match/);
+  const swap = { fields: { a: { type: 'int', required: true }, b: { type: 'int', required: true } } };
+  const swapped = check({ mode: 'rehearse', source: swap, target: swap,
+    migration: { rename: { a: 'b', b: 'a' } }, records: [{ a: 1, b: 2 }] });
+  assert.deepEqual(swapped.records[0].details, { a: 2, b: 1 });
+  return { fixtureFiles: 6, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
 }
