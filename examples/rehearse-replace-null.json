@@ -1,0 +1,53 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "fields": {
+      "retryDelayMs": {
+        "type": "int",
+        "nullable": true
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "retry_delay_s": {
+        "type": "int",
+        "required": true,
+        "min": 0,
+        "max": 60
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "retryDelayMs": "retry_delay_s"
+    },
+    "divide": {
+      "retryDelayMs": 1000
+    },
+    "defaults": {
+      "retry_delay_s": 15
+    },
+    "replace_null": {
+      "retry_delay_s": 10
+    }
+  },
+  "records": [
+    {
+      "retryDelayMs": null
+    },
+    {},
+    {
+      "retryDelayMs": 30000
+    },
+    {
+      "retryDelayMs": 0
+    },
+    {
+      "retryDelayMs": 30500
+    },
+    {
+      "retryDelayMs": 120000
+    }
+  ]
+}

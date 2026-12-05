@@ -192,8 +192,45 @@ export function verify({ check, file, fixture }) {
   };
   assert.deepEqual(check(useNullDefault).records[0].details, { cache_ttl_s: null });
   assert.match(check({ ...useNullDefault, target: requiredValue }, 2), /default must match/);
+  const replaceNullRecipe = fixture('rehearse-replace-null');
+  const replacement = file('rehearse-replace-null', 1);
+  assert.deepEqual([replacement.passed, replacement.total], [4, 6]);
+  assert.deepEqual(replacement.records.map(row => [row.outcome, row.details]), [
+    ['ready', { retry_delay_s: 10 }],
+    ['ready', { retry_delay_s: 15 }],
+    ['ready', { retry_delay_s: 30 }],
+    ['ready', { retry_delay_s: 0 }],
+    ['inexact_division', 'retry_delay_s'],
+    ['target_rejected', [{ field: 'retry_delay_s', reason: 'value_outside_domain' }]],
+  ]);
+  const { replace_null: nullRule, defaults: missingRule, ...valueRules } = replaceNullRecipe.migration;
+  const withoutReplacement = check({ ...replaceNullRecipe, migration: {
+    ...valueRules, defaults: missingRule,
+  } }, 1);
+  assert.equal(withoutReplacement.records[0].outcome, 'target_rejected');
+  assert.deepEqual(withoutReplacement.records.slice(1), replacement.records.slice(1));
+  const withoutDefault = check({ ...replaceNullRecipe, migration: {
+    ...valueRules, replace_null: nullRule,
+  } }, 1);
+  assert.equal(withoutDefault.records[1].outcome, 'target_rejected');
+  assert.deepEqual(withoutDefault.records[1].details, [{ field: 'retry_delay_s', reason: 'required' }]);
+  const rejectsNull = { fields: { retryDelayMs: { type: 'int' } } };
+  assert.equal(check({ ...replaceNullRecipe, source: rejectsNull }, 1).records[0].outcome,
+    'source_rejected');
+  const nullableTarget = { fields: { retry_delay_s: {
+    ...replaceNullRecipe.target.fields.retry_delay_s, nullable: true,
+  } } };
+  for (const invalid of [{ retry_delay_s: null }, { retry_delay_s: 61 }, { retry_delay_s: '10' }, { typo: 10 }]) {
+    assert.match(check({ ...replaceNullRecipe, target: nullableTarget, migration: {
+      ...replaceNullRecipe.migration, replace_null: invalid,
+    } }, 2), /replace_null must give a non-null value matching its target field/);
+  }
+  const presentFalse = { fields: { enabled: { type: 'bool', nullable: true } } };
+  const boolReport = check({ mode: 'rehearse', source: presentFalse, target: presentFalse,
+    migration: { replace_null: { enabled: false } }, records: [{ enabled: null }, { enabled: true }, {}] });
+  assert.deepEqual(boolReport.records.map(r => r.details), [{ enabled: false }, { enabled: true }, {}]);
   return {
-    fixtureFiles: 12, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
+    fixtureFiles: 13, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
     openRecordFindings: open.findings.length,
   };
 }

@@ -19,6 +19,7 @@ priv enum NumberConversion {
 priv struct Migration {
   renames : Map[String, String]
   defaults : Map[String, Json]
+  null_replacements : Map[String, Json]
   drops : Map[String, Bool]
   remaps : Map[String, Map[String, Json]]
   numbers : Map[String, NumberConversion]
@@ -116,7 +117,9 @@ fn read_migration(
   target : Contract,
 ) -> Migration raise ContractError {
   let spec = object(raw, "migration")
-  keys(spec, ["rename", "defaults", "drop", "remap", "scale", "divide"])
+  keys(spec, [
+    "rename", "defaults", "drop", "remap", "scale", "divide", "replace_null",
+  ])
   let renames = optional_object(spec.get("rename"), "rename")
   let defaults = optional_object(spec.get("defaults"), "defaults")
   if renames.length() > 64 || defaults.length() > 64 {
@@ -144,6 +147,22 @@ fn read_migration(
       accepts_value(field, defaults[name]) else {
       raise ContractError(
         "default must match its declared target field: " + name,
+      )
+    }
+  }
+  let null_replacements = optional_object(
+    spec.get("replace_null"),
+    "replace_null",
+  )
+  if null_replacements.length() > 64 {
+    raise ContractError("replace_null accepts at most 64 fields")
+  }
+  for name, replacement in null_replacements {
+    guard target.fields.get(name) is Some(field) &&
+      accepts(field.domain, replacement) else {
+      raise ContractError(
+        "replace_null must give a non-null value matching its target field: " +
+        name,
       )
     }
   }
@@ -194,7 +213,14 @@ fn read_migration(
     }
     numbers[name] = Divide(divisor)
   }
-  { renames: moves, defaults: defaults.copy(), drops, remaps, numbers, }
+  {
+    renames: moves,
+    defaults: defaults.copy(),
+    null_replacements: null_replacements.copy(),
+    drops,
+    remaps,
+    numbers,
+  }
 }
 
 ///|
@@ -296,7 +322,7 @@ fn apply_batch(
   include_values : Bool,
 ) -> (Json, Bool) {
   let { source, target, rules, default_names, } = plan
-  let { renames, defaults, drops, remaps, numbers, } = rules
+  let { renames, defaults, null_replacements, drops, remaps, numbers, } = rules
   let mut passed = 0
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
@@ -321,7 +347,10 @@ fn apply_batch(
         return check_entry("rename_collision", i, Json::string(to))
       }
       let value = original[name]
-      changed[to] = if numbers.get(name) is Some(conversion) &&
+      changed[to] = if value is Null &&
+        null_replacements.get(to) is Some(replacement) {
+        replacement
+      } else if numbers.get(name) is Some(conversion) &&
         integer_value(value) is Some(n) {
         match conversion {
           // Each operand is bounded by 1,000,000, so the Double product is exact.
