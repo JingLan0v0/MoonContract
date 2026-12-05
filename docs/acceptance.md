@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.7 publication on 2026-12-06
+
+The release source was `dbb68342041b0fcb0c26ba4b704f40157a5bbc85`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47543354607)
+passed on Windows and Ubuntu. All 35 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Nine CLI fixtures passed. The choice migration renamed the field and applied each mapping once. Three of four records were ready, and the unmatched legacy choice received a target rejection. Invalid choices and contradictory rules were rejected.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.7) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.7.zip)
+matched the publisher archive and registry SHA-256 `f21928ba2e159d9b8ac3d01e26bad405a440f654a77adae435ed52320b11fe8e`.
+Registry publication timestamp: 2026-12-05T16:41:01.142321+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer checked two distinct outputs, one-pass mapping and an unchanged input.
+
 ## Mooncakes 0.1.6 publication on 2026-12-05
 
 The release source was `2af299d13cd9114dc193096b1c971e74e57a4371`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47536127400)

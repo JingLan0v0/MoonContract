@@ -1,3 +1,8 @@
+# MoonContract 0.1.7
+
+Published on 2026-12-06. Nine CLI fixtures passed. The choice migration renamed the field and applied each mapping once. Three of four records were ready, and the unmatched legacy choice received a target rejection. Invalid choices and contradictory rules were rejected.
+See [acceptance evidence](acceptance.md) for the verified source, package and install.
+
 # MoonContract 0.1.6
 
 Published on 2026-12-05. Eight CLI fixtures passed. The diagnostics example kept the verdict, record indexes and failure reasons while omitting successful migrated values. Explicit full output matched the default and invalid modes returned exit 2.
