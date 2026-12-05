@@ -31,6 +31,10 @@
 
 在请求顶层设置 `"report": "diagnostics"`，报告仍包含批次结果、记录索引、结果类型和失败字段。成功项的 `details` 为 `null`。退出码与默认报告一致。省略 `report` 或设为 `"full"` 会继续输出成功转换的记录，供调用方预览。诊断中仍会显示字段名和冲突目标。
 
+## 批量复用同一份迁移规则
+
+库调用方可以先执行 `parse_contract` 解析新旧契约，再调用 `prepare_rehearsal(source, target, migration)` 校验规则。得到的计划可对不同批次调用 `plan.run(records)`，每批 1 至 256 条。设置 `diagnostics=true` 可以省略成功值。返回结构和就绪布尔值与一次性 `execute` 相同。规则和默认值在准备时固定，调用方随后修改原规则输入不会影响已准备的计划。
+
 ## 与 EvoWitness 的范围
 
 [EvoWitness](https://github.com/CJR-ai-nb/evowitness) 已覆盖契约静态兼容性比较、反例和迁移步骤建议。MoonContract 的早期 `compare` 与其中的静态能力有重叠，本轮保留它以兼容现有调用。本轮交付聚焦于执行用户明确给出的迁移规则、检测对已有值的覆盖冲突，并输出每条输入记录的演练结果。该模式可在静态分析通过后用作部署前的第二道检查。此次实现复用了 MoonContract 已有的契约验证器。

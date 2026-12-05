@@ -160,7 +160,7 @@ fn read_migration(
   }
   let remaps = read_remaps(spec.get("remap"), source, target, moves, drops)
   let scales = read_scales(spec.get("scale"), source, target, moves, drops)
-  { renames: moves, defaults, drops, remaps, scales, }
+  { renames: moves, defaults: defaults.copy(), drops, remaps, scales, }
 }
 
 ///|
@@ -189,6 +189,48 @@ fn migration_issues(items : Array[Violation]) -> Json {
 }
 
 ///|
+pub struct Rehearsal {
+  priv source : Contract
+  priv target : Contract
+  priv rules : Migration
+  priv default_names : Array[String]
+}
+
+///|
+/// Validate and retain the rules for repeated batches.
+pub fn prepare_rehearsal(
+  source : Contract,
+  target : Contract,
+  migration : Json,
+) -> Rehearsal raise ContractError {
+  let rules = read_migration(migration, source, target)
+  let default_names : Array[String] = []
+  for name in rules.defaults.keys() {
+    default_names.push(name)
+  }
+  default_names.sort()
+  { source, target, rules, default_names, }
+}
+
+///|
+fn valid_batch_size(records : Array[Json]) -> Bool {
+  records.length() > 0 && records.length() <= 256
+}
+
+///|
+/// Apply the prepared rules and return the report and readiness verdict.
+pub fn Rehearsal::run(
+  self : Rehearsal,
+  records : Array[Json],
+  diagnostics~ : Bool = false,
+) -> (Json, Bool) raise ContractError {
+  if !valid_batch_size(records) {
+    raise ContractError("rehearsal requires 1..256 records")
+  }
+  apply_batch(self, records, !diagnostics)
+}
+
+///|
 fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
   keys(request, ["mode", "source", "target", "migration", "records", "report"])
   let include_values = match request.get("report") {
@@ -200,22 +242,27 @@ fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
     request.get("target") is Some(new_schema) &&
     request.get("migration") is Some(migration) &&
     request.get("records") is Some(Array(records)) &&
-    records.length() > 0 &&
-    records.length() <= 256 else {
+    valid_batch_size(records) else {
     raise ContractError(
       "rehearse requires source, target, migration and 1..256 records",
     )
   }
-  let source = parse_contract(old_schema)
-  let target = parse_contract(new_schema)
-  let { renames, defaults, drops, remaps, scales, } = read_migration(
-    migration, source, target,
+  let plan = prepare_rehearsal(
+    parse_contract(old_schema),
+    parse_contract(new_schema),
+    migration,
   )
-  let default_names : Array[String] = []
-  for name in defaults.keys() {
-    default_names.push(name)
-  }
-  default_names.sort()
+  apply_batch(plan, records, include_values)
+}
+
+///|
+fn apply_batch(
+  plan : Rehearsal,
+  records : Array[Json],
+  include_values : Bool,
+) -> (Json, Bool) {
+  let { source, target, rules, default_names, } = plan
+  let { renames, defaults, drops, remaps, scales, } = rules
   let mut passed = 0
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
