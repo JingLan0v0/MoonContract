@@ -1,3 +1,8 @@
+# MoonContract 0.1.2
+
+Published on 2026-12-05. All 4 CLI fixtures produced identical output. Local medians for 400 comparisons each generating 64 standalone witnesses were 254.9 ms before and 175.3 ms after, across seven runs each.
+See [acceptance evidence](acceptance.md) for the verified source, package and install.
+
 # MoonContract 0.1.1
 
 Published on 2026-12-05. The four CLI fixtures produced identical output. Local medians for 900 comparisons of two 64-field contracts with 32 enum values per field were 237.9 ms before and 136.7 ms after, across seven runs each.
