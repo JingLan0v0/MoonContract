@@ -8,10 +8,17 @@
 | `rehearse-blocked.json` | 排查旧数据越界、目标字段已存在及旧字段缺失 | 1/4 就绪。逐条区分新契约拒绝、改名冲突与旧契约拒绝。退出 1。 |
 | `rehearse-retired-field.json` | 从两条旧配置移除退役的 `legacyTracing`，同时改名并填默认值 | 2/2 就绪。清空 `drop` 再试，保留旧字段的记录会被关闭额外字段的新契约拒绝。 |
 | `rehearse-ci-diagnostics.json` | 在 CI 报告中省略成功转换后的配置值 | 仍按同样的规则演练。1/4 就绪，保留失败分类，成功项的 `details` 为 `null`，退出 1。 |
+| `rehearse-remap-enum.json` | 改名同时转换旧值，报告仍无对应规则的旧值 | `fast` 映射为 `balanced`，`balanced` 映射为 `quiet`。3/4 就绪，退出 1。 |
 
 从仓库根目录构建 `moon build cmd/main --target js --release --deny-warn`，再运行 `node _build/js/release/build/cmd/main/main.js examples/rehearse-blocked.json`。生产接入可用退出码阻断部署，并按报告的零起始记录索引定位原配置。
 
 请求由 `source`、`target`、`migration` 和 `records` 构成。每批最多 256 条。迁移在副本上执行字段改名、显式移除和补默认值，再逐条校验。可选的 `drop` 数组最多 64 项，只允许填写旧契约声明且新契约已移除的字段。同一字段不能同时用于改名和移除。旧记录先通过校验，缺席的可选退役字段无需处理。已有值不会被默认值覆盖，未列入规则的额外字段仍会留给新契约校验。
+
+## 迁移字符串选项
+
+可选的 `migration.remap` 按旧字段名指定精确的字符串映射。字段可保留原名或同时改名。示例写法为 `"remap": {"mode": {"fast": "balanced"}}`。最多填写 64 个字段，每个字段 1 至 32 项。每项的键和值分别按旧字段和目标字段校验。
+
+每条记录按原始值匹配一次。未匹配的原值继续由目标契约校验。默认值直接按目标契约解释。移除和映射不能同时指向同一个源字段。
 
 ## CI 诊断输出
 

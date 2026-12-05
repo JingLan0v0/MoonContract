@@ -1,0 +1,54 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "fields": {
+      "mode": {
+        "type": "string",
+        "required": true,
+        "allowed": [
+          "fast",
+          "balanced",
+          "quiet",
+          "deprecated"
+        ]
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "profile": {
+        "type": "string",
+        "required": true,
+        "allowed": [
+          "balanced",
+          "quiet"
+        ]
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "mode": "profile"
+    },
+    "remap": {
+      "mode": {
+        "fast": "balanced",
+        "balanced": "quiet"
+      }
+    }
+  },
+  "records": [
+    {
+      "mode": "fast"
+    },
+    {
+      "mode": "balanced"
+    },
+    {
+      "mode": "quiet"
+    },
+    {
+      "mode": "deprecated"
+    }
+  ]
+}

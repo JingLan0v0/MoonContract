@@ -71,5 +71,28 @@ export function verify({ check, file, fixture }) {
   for (const report of ['missing', null, false]) {
     assert.match(check({ ...original, report }, 2), /report must be full or diagnostics/);
   }
-  return { fixtureFiles: 8, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
+  const profiles = fixture('rehearse-remap-enum');
+  const remapped = file('rehearse-remap-enum', 1);
+  assert.deepEqual([remapped.passed, remapped.total, remapped.ready], [3, 4, false]);
+  assert.deepEqual(remapped.records.slice(0, 3).map(row => row.details),
+    [{ profile: 'balanced' }, { profile: 'quiet' }, { profile: 'quiet' }]);
+  assert.deepEqual(remapped.records[3].details, [{ field: 'profile', reason: 'value_outside_domain' }]);
+  assert.equal(check({ ...profiles, records: [{ mode: 'unknown' }] }, 1).records[0].outcome, 'source_rejected');
+  const sameField = { ...profiles, target: { fields: { mode: profiles.target.fields.profile } },
+    migration: { remap: profiles.migration.remap }, records: [{ mode: 'fast' }] };
+  assert.deepEqual(check(sameField).records[0].details, { mode: 'balanced' });
+  for (const [remap, message] of [
+    [{ missing: { fast: 'balanced' } }, /remap must name a retained or renamed source field/],
+    [{ mode: { unknown: 'balanced' } }, /remap key must be a valid source choice/],
+    [{ mode: { fast: 'deprecated' } }, /remap value must be a valid target choice/],
+    [{ mode: { fast: 8 } }, /remap value must be a valid target choice/],
+    [{ mode: {} }, /remap field must contain 1..32 choices/],
+    [null, /remap must be an object/],
+  ]) {
+    assert.match(check({ ...profiles, migration: { ...profiles.migration, remap } }, 2), message);
+  }
+  assert.match(check({ ...profiles, target: { fields: {} }, migration: {
+    drop: ['mode'], remap: profiles.migration.remap,
+  } }, 2), /cannot drop and remap/);
+  return { fixtureFiles: 9, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
 }

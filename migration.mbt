@@ -14,6 +14,55 @@ priv struct Migration {
   renames : Map[String, String]
   defaults : Map[String, Json]
   drops : Map[String, Bool]
+  remaps : Map[String, Map[String, Json]]
+}
+
+///|
+fn read_remaps(
+  raw : Json?,
+  source : Contract,
+  target : Contract,
+  moves : Map[String, String],
+  drops : Map[String, Bool],
+) -> Map[String, Map[String, Json]] raise ContractError {
+  let remaps = optional_object(raw, "remap")
+  if remaps.length() > 64 {
+    raise ContractError("remap accepts at most 64 fields")
+  }
+  let validated : Map[String, Map[String, Json]] = Map([])
+  for name in remaps.keys() {
+    if drops.contains(name) {
+      raise ContractError("cannot drop and remap the same field: " + name)
+    }
+    let dest = moves.get(name).unwrap_or(name)
+    guard source.fields.get(name) is Some(old_field) &&
+      target.fields.get(dest) is Some(new_field) else {
+      raise ContractError(
+        "remap must name a retained or renamed source field: " + name,
+      )
+    }
+    guard remaps[name] is Object(choices) &&
+      choices.length() > 0 &&
+      choices.length() <= 32 else {
+      raise ContractError("remap field must contain 1..32 choices: " + name)
+    }
+    let copy : Map[String, Json] = Map([])
+    for label, replacement in choices {
+      if label.length() > 128 || !accepts(old_field.domain, Json::string(label)) {
+        raise ContractError("remap key must be a valid source choice: " + name)
+      }
+      guard replacement is String(value) &&
+        value.length() <= 128 &&
+        accepts(new_field.domain, replacement) else {
+        raise ContractError(
+          "remap value must be a valid target choice: " + dest,
+        )
+      }
+      copy[label] = replacement
+    }
+    validated[name] = copy
+  }
+  validated
 }
 
 ///|
@@ -23,7 +72,7 @@ fn read_migration(
   target : Contract,
 ) -> Migration raise ContractError {
   let spec = object(raw, "migration")
-  keys(spec, ["rename", "defaults", "drop"])
+  keys(spec, ["rename", "defaults", "drop", "remap"])
   let renames = optional_object(spec.get("rename"), "rename")
   let defaults = optional_object(spec.get("defaults"), "defaults")
   if renames.length() > 64 || defaults.length() > 64 {
@@ -74,7 +123,8 @@ fn read_migration(
       drops[name] = true
     }
   }
-  { renames: moves, defaults, drops, }
+  let remaps = read_remaps(spec.get("remap"), source, target, moves, drops)
+  { renames: moves, defaults, drops, remaps, }
 }
 
 ///|
@@ -122,7 +172,9 @@ fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
   }
   let source = parse_contract(old_schema)
   let target = parse_contract(new_schema)
-  let { renames, defaults, drops, } = read_migration(migration, source, target)
+  let { renames, defaults, drops, remaps, } = read_migration(
+    migration, source, target,
+  )
   let default_names : Array[String] = []
   for name in defaults.keys() {
     default_names.push(name)
@@ -151,7 +203,11 @@ fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
       if changed.contains(to) {
         return check_entry("rename_collision", i, Json::string(to))
       }
-      changed[to] = original[name]
+      let value = original[name]
+      changed[to] = match (value, remaps.get(name)) {
+        (String(label), Some(choices)) => choices.get(label).unwrap_or(value)
+        _ => value
+      }
     }
     for name in default_names {
       if !changed.contains(name) {
