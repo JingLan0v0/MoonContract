@@ -31,20 +31,29 @@ fn outside_enum(values : Array[String]) -> Json {
 
 ///|
 fn difference(source : Domain, target : Domain) -> Json? {
+  if source is Text(Some(values)) && target is Text(Some(allowed)) {
+    // The parser sorts both lists. Advance the target cursor only once per value.
+    let mut j = 0
+    for value in values {
+      while j < allowed.length() && allowed[j] != value {
+        if allowed[j] > value {
+          return Some(Json::string(value))
+        }
+        j += 1
+      }
+      if j == allowed.length() {
+        return Some(Json::string(value))
+      }
+      j += 1
+    }
+    return None
+  }
   let first = sample(source)
   if !accepts(target, first) {
     return Some(first)
   }
   match (source, target) {
     (Integer(_, high), Integer(_, limit)) if high > limit => Some(number(high))
-    (Text(Some(values)), Text(Some(allowed))) => {
-      for value in values {
-        if !allowed.contains(value) {
-          return Some(Json::string(value))
-        }
-      }
-      None
-    }
     (Text(None), Text(Some(allowed))) => Some(outside_enum(allowed))
     _ => None
   }

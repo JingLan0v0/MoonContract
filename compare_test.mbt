@@ -14,3 +14,22 @@ test "inclusion produces genuine counterexamples for independent breaking change
   }
   assert_true(@contract.compare(a, a).is_empty())
 }
+
+///|
+test "sorted enum scan retains the first missing value and accepts supersets" {
+  let previous =
+    #|{"fields":{"mode":{"type":"string","allowed":["z","m","a"]}}}
+  let narrower =
+    #|{"fields":{"mode":{"type":"string","allowed":["z","l","b","a"]}}}
+  let wider =
+    #|{"fields":{"mode":{"type":"string","allowed":["z","m","b","a"]}}}
+  let source = @contract.parse_contract(@contract.parse_json(previous))
+  let target = @contract.parse_contract(@contract.parse_json(narrower))
+  let superset = @contract.parse_contract(@contract.parse_json(wider))
+  let findings = @contract.compare(source, target)
+  assert_eq(findings.length(), 1)
+  assert_eq(findings[0].witness, @contract.parse_json("{\"mode\":\"m\"}"))
+  assert_true(@contract.validate(source, findings[0].witness).is_empty())
+  assert_false(@contract.validate(target, findings[0].witness).is_empty())
+  assert_true(@contract.compare(source, superset).is_empty())
+}
