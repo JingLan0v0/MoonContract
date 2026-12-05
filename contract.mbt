@@ -4,9 +4,15 @@ pub(all) suberror ContractError {
 }
 
 ///|
+priv struct EnumValues {
+  sorted : Array[String]
+  members : Map[String, Bool]
+}
+
+///|
 priv enum Domain {
   Integer(Int32, Int32)
-  Text(Array[String]?)
+  Text(EnumValues?)
   Flag
 }
 
@@ -19,7 +25,7 @@ priv struct Field {
 ///|
 pub struct Contract {
   priv fields : Map[String, Field]
-  priv names : Array[String]
+  priv ordered : Array[(String, Field)]
   priv open : Bool
 }
 
@@ -85,22 +91,24 @@ fn integer_bound(value : Json?, fallback : Int32) -> Int32 raise ContractError {
 }
 
 ///|
-fn enum_values(value : Json?) -> Array[String]? raise ContractError {
+fn enum_values(value : Json?) -> EnumValues? raise ContractError {
   guard value is Some(raw) else { return None }
   guard raw is Array(values) && values.length() >= 1 && values.length() <= 32 else {
     raise ContractError("allowed must contain 1..32 strings")
   }
-  let result : Array[String] = []
+  let sorted : Array[String] = []
+  let members : Map[String, Bool] = Map([])
   for value in values {
-    guard value is String(s) && s.length() <= 128 && !result.contains(s) else {
+    guard value is String(s) && s.length() <= 128 && !members.contains(s) else {
       raise ContractError(
         "allowed strings must be unique and at most 128 UTF-16 units",
       )
     }
-    result.push(s)
+    sorted.push(s)
+    members[s] = true
   }
-  result.sort()
-  Some(result)
+  sorted.sort()
+  Some({ sorted, members, })
 }
 
 ///|
@@ -161,12 +169,14 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
     names.push(name)
   }
   names.sort()
-  for name in names {
-    fields[name] = decode_field(declarations[name]) catch {
+  let ordered = names.map(name => {
+    let field = decode_field(declarations[name]) catch {
       ContractError(message) => raise ContractError(name + ": " + message)
     }
-  }
-  { fields, names, open: boolean_option(obj.get("open"), "open"), }
+    fields[name] = field
+    (name, field)
+  })
+  { fields, ordered, open: boolean_option(obj.get("open"), "open"), }
 }
 
 ///|
@@ -174,8 +184,8 @@ fn accepts(domain : Domain, value : Json) -> Bool {
   match domain {
     Integer(low, high) =>
       integer_value(value) is Some(n) && n >= low && n <= high
-    Text(allowed) =>
-      value is String(s) && (allowed is None || allowed.unwrap().contains(s))
+    Text(None) => value is String(_)
+    Text(Some(allowed)) => value is String(s) && allowed.members.contains(s)
     Flag => value == Json::boolean(false) || value == Json::boolean(true)
   }
 }
@@ -192,17 +202,21 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
     return [{ field: "", reason: "record_must_be_object", }]
   }
   let violations : Array[Violation] = []
-  for name in contract.names {
-    let field = contract.fields[name]
+  let mut known = 0
+  for (name, field) in contract.ordered {
     match values.get(name) {
       None if field.required =>
         violations.push({ field: name, reason: "required", })
-      Some(value) if !accepts(field.domain, value) =>
-        violations.push({ field: name, reason: "value_outside_domain", })
-      _ => ()
+      Some(value) => {
+        known += 1
+        if !accepts(field.domain, value) {
+          violations.push({ field: name, reason: "value_outside_domain", })
+        }
+      }
+      None => ()
     }
   }
-  if !contract.open {
+  if !contract.open && known < values.length() {
     let extra : Array[String] = []
     for name in values.keys() {
       if !contract.fields.contains(name) {

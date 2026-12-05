@@ -14,16 +14,16 @@ fn number(n : Int32) -> Json {
 fn sample(domain : Domain) -> Json {
   match domain {
     Integer(low, _) => number(low)
-    Text(Some(values)) => Json::string(values[0])
+    Text(Some(values)) => Json::string(values.sorted[0])
     Text(None) => Json::string("")
     Flag => Json::boolean(false)
   }
 }
 
 ///|
-fn outside_enum(values : Array[String]) -> Json {
+fn outside_enum(values : EnumValues) -> Json {
   let mut s = ""
-  while values.contains(s) {
+  while values.members.contains(s) {
     s = s + "x"
   }
   Json::string(s)
@@ -31,7 +31,9 @@ fn outside_enum(values : Array[String]) -> Json {
 
 ///|
 fn difference(source : Domain, target : Domain) -> Json? {
-  if source is Text(Some(values)) && target is Text(Some(allowed)) {
+  if source is Text(Some(old)) && target is Text(Some(new)) {
+    let values = old.sorted
+    let allowed = new.sorted
     // The parser sorts both lists. Advance the target cursor only once per value.
     let mut j = 0
     for value in values {
@@ -62,8 +64,7 @@ fn difference(source : Domain, target : Domain) -> Json? {
 ///|
 fn required_record(source : Contract) -> Map[String, Json] {
   let record : Map[String, Json] = Map([])
-  for name in source.names {
-    let field = source.fields[name]
+  for (name, field) in source.ordered {
     if field.required {
       record[name] = sample(field.domain)
     }
@@ -97,8 +98,7 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
     }
     witness(base, extra)
   }
-  for name in target.names {
-    let next = target.fields[name]
+  for (name, next) in target.ordered {
     let previous = source.fields.get(name)
     if next.required && !(previous is Some(field) && field.required) {
       findings.push({
@@ -126,14 +126,12 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
     }
   }
   if !target.open {
-    for name in source.names {
+    for (name, field) in source.ordered {
       if !target.fields.contains(name) {
         findings.push({
           field: name,
           reason: "removed_field",
-          witness: make_witness(
-            Some((name, sample(source.fields[name].domain))),
-          ),
+          witness: make_witness(Some((name, sample(field.domain)))),
         })
       }
     }
