@@ -1,3 +1,8 @@
+# MoonContract 0.1.9
+
+Published on 2026-12-06. A prepared rehearsal matched the one-shot report and retained validated defaults after edits to the original rule document. Ten CLI fixtures and seven unit checks per build mode passed. In a local benchmark of 1,200 batches of 8 records with 32 fields, the seven-run median was 480.7 ms per one-shot workload and 282.6 ms with plan reuse.
+See [acceptance evidence](acceptance.md) for the verified source, package and install.
+
 # MoonContract 0.1.8
 
 Published on 2026-12-06. Ten CLI fixtures passed. The unit migration converted signed integers exactly, applied default values in the new unit and rejected target-range failures. Four of five example records were ready. The tests also checked an exact 1,000,000 result, a larger product, invalid factors and conflicting rules.
