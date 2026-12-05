@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.10 publication on 2026-12-06
+
+The release source was `c18063e48931be86aaeba7f56a2f2a10492d86a5`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47547126367)
+passed on Windows and Ubuntu. All 38 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Eleven CLI fixtures passed. Reverse unit conversion accepted exact signed quotients and zero, rejected positive and negative remainders, and kept target-range validation and target-unit defaults. The upgrade fixture returned four ready records out of seven. The tests also rejected invalid divisors, conflicting conversions and dropped inputs.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.10) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.10.zip)
+matched the publisher archive and registry SHA-256 `7ff3847897a9b1ffe23e66e825d53c1988d7ac3baf8f321e67d5073956c76423`.
+Registry publication timestamp: 2026-12-05T17:20:05.923148+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer checked exact negative division and the distinct remainder diagnostic.
+
 ## Mooncakes 0.1.9 publication on 2026-12-06
 
 The release source was `030e4caea57d777a931bb3fff64d8178cf3fa10a`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47545884447)
