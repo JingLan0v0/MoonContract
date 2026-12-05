@@ -1,0 +1,65 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "fields": {
+      "route": {
+        "type": "string",
+        "allowed": [
+          "inherit",
+          "email",
+          "page",
+          "sms"
+        ],
+        "nullable": true
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "delivery_route": {
+        "type": "string",
+        "required": true,
+        "allowed": [
+          "page",
+          "mail"
+        ],
+        "nullable": true
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "route": "delivery_route"
+    },
+    "remap": {
+      "route": {
+        "inherit": null,
+        "email": "mail"
+      }
+    },
+    "replace_null": {
+      "delivery_route": "mail"
+    },
+    "defaults": {
+      "delivery_route": "page"
+    }
+  },
+  "records": [
+    {
+      "route": "inherit"
+    },
+    {
+      "route": "email"
+    },
+    {
+      "route": "page"
+    },
+    {
+      "route": null
+    },
+    {},
+    {
+      "route": "sms"
+    }
+  ]
+}

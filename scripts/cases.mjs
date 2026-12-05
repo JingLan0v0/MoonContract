@@ -229,8 +229,40 @@ export function verify({ check, file, fixture }) {
   const boolReport = check({ mode: 'rehearse', source: presentFalse, target: presentFalse,
     migration: { replace_null: { enabled: false } }, records: [{ enabled: null }, { enabled: true }, {}] });
   assert.deepEqual(boolReport.records.map(r => r.details), [{ enabled: false }, { enabled: true }, {}]);
+  const routeRecipe = fixture('rehearse-null-choice');
+  const routing = file('rehearse-null-choice', 1);
+  assert.deepEqual([routing.passed, routing.total], [5, 6]);
+  assert.deepEqual(routing.records.map(row => [row.outcome, row.details]), [
+    ['ready', { delivery_route: null }],
+    ['ready', { delivery_route: 'mail' }],
+    ['ready', { delivery_route: 'page' }],
+    ['ready', { delivery_route: 'mail' }],
+    ['ready', { delivery_route: 'page' }],
+    ['target_rejected', [{ field: 'delivery_route', reason: 'value_outside_domain' }]],
+  ]);
+  const currentRoute = routeRecipe.target.fields.delivery_route;
+  for (const targetField of [
+    { ...currentRoute, nullable: false },
+    { type: 'bool', nullable: true },
+    { type: 'int', nullable: true },
+  ]) {
+    assert.match(check({
+      ...routeRecipe, target: { fields: { delivery_route: targetField } },
+      migration: { rename: routeRecipe.migration.rename, remap: { route: { inherit: null } } },
+    }, 2), /remap value must be a valid target choice/);
+  }
+  const noNullMapping = check({
+    ...routeRecipe, migration: { ...routeRecipe.migration, remap: { route: { email: 'mail' } } },
+  }, 1);
+  assert.equal(noNullMapping.records[0].outcome, 'target_rejected');
+  assert.deepEqual(noNullMapping.records.slice(1), routing.records.slice(1));
+  const unrestrictedRoute = { fields: { delivery_route: { type: 'string', nullable: true } } };
+  assert.deepEqual(
+    check({ ...routeRecipe, target: unrestrictedRoute, records: [{ route: 'inherit' }] }).records[0].details,
+    { delivery_route: null },
+  );
   return {
-    fixtureFiles: 13, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
+    fixtureFiles: 14, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
     openRecordFindings: open.findings.length,
   };
 }

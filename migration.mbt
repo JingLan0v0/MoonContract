@@ -55,13 +55,18 @@ fn read_remaps(
       raise ContractError("remap field must contain 1..32 choices: " + name)
     }
     let copy : Map[String, Json] = Map([])
+    let remap_to_null = new_field.nullable && new_field.domain is Text(_)
     for label, replacement in choices {
       if label.length() > 128 || !accepts(old_field.domain, Json::string(label)) {
         raise ContractError("remap key must be a valid source choice: " + name)
       }
-      guard replacement is String(value) &&
-        value.length() <= 128 &&
-        accepts(new_field.domain, replacement) else {
+      let valid_choice = match replacement {
+        Null => remap_to_null
+        String(value) =>
+          value.length() <= 128 && accepts(new_field.domain, replacement)
+        _ => false
+      }
+      guard valid_choice else {
         raise ContractError(
           "remap value must be a valid target choice: " + dest,
         )

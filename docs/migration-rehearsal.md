@@ -13,6 +13,7 @@
 | `rehearse-divide-integer.json` | 将毫秒转成整数秒，识别无法整除的旧值 | 4/7 就绪。正负余数均返回 `inexact_division`，整除后越界仍由目标契约拒绝。 |
 | `rehearse-nullable.json` | 区分缓存超时的显式禁用、数值和缺省值 | 3/5 就绪。`null` 保留，30,000 ms 换成 30 s，缺席项填 15 s。 |
 | `rehearse-replace-null.json` | 收紧重试延时字段的契约，将旧空值改成目标单位的 10 s | 4/6 就绪。缺席项仍填 15 s，数值项仍按原单位换算。 |
+| `rehearse-null-choice.json` | 将旧告警路由的 `inherit` 转成继承团队策略的 `null` | 5/6 就绪。已有的空值仍按 `replace_null` 处理，未转换的旧 `sms` 被目标契约拒绝。 |
 
 从仓库根目录构建 `moon build cmd/main --target js --release --deny-warn`，再运行 `node _build/js/release/build/cmd/main/main.js examples/rehearse-blocked.json`。生产接入可用退出码阻断部署，并按报告的零起始记录索引定位原配置。
 
@@ -20,9 +21,9 @@
 
 ## 迁移字符串选项
 
-可选的 `migration.remap` 按旧字段名指定精确的字符串映射。字段可保留原名或同时改名。示例写法为 `"remap": {"mode": {"fast": "balanced"}}`。最多填写 64 个字段，每个字段 1 至 32 项。每项的键和值分别按旧字段和目标字段校验。
+可选的 `migration.remap` 按旧字段名指定精确的字符串映射。字段可保留原名或同时改名。示例写法为 `"remap": {"mode": {"fast": "balanced"}}`。最多填写 64 个字段，每个字段 1 至 32 项。每项的键和值分别按旧字段和目标字段校验。目标字段是可空字符串时，可以用 `null` 作为映射结果，例如 `"remap": {"route": {"inherit": null}}`。
 
-每条记录按原始值匹配一次。未匹配的原值继续由目标契约校验。默认值直接按目标契约解释。移除和映射不能同时指向同一个源字段。
+每条记录按原始值匹配一次。字符串映射新产生的空值直接进入目标校验。未匹配的原值继续由目标契约校验。默认值直接按目标契约解释。移除和映射不能同时指向同一个源字段。
 
 ## 换算整数单位
 
