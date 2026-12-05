@@ -9,6 +9,7 @@
 | `rehearse-retired-field.json` | 从两条旧配置移除退役的 `legacyTracing`，同时改名并填默认值 | 2/2 就绪。清空 `drop` 再试，保留旧字段的记录会被关闭额外字段的新契约拒绝。 |
 | `rehearse-ci-diagnostics.json` | 在 CI 报告中省略成功转换后的配置值 | 仍按同样的规则演练。1/4 就绪，保留失败分类，成功项的 `details` 为 `null`，退出 1。 |
 | `rehearse-remap-enum.json` | 改名同时转换旧值，报告仍无对应规则的旧值 | `fast` 映射为 `balanced`，`balanced` 映射为 `quiet`。3/4 就绪，退出 1。 |
+| `rehearse-scale-integer.json` | 改名并将秒换为毫秒，保留目标单位的默认值 | 正、负和零按比例换算。4/5 就绪，越界项由新契约拒绝。 |
 
 从仓库根目录构建 `moon build cmd/main --target js --release --deny-warn`，再运行 `node _build/js/release/build/cmd/main/main.js examples/rehearse-blocked.json`。生产接入可用退出码阻断部署，并按报告的零起始记录索引定位原配置。
 
@@ -19,6 +20,12 @@
 可选的 `migration.remap` 按旧字段名指定精确的字符串映射。字段可保留原名或同时改名。示例写法为 `"remap": {"mode": {"fast": "balanced"}}`。最多填写 64 个字段，每个字段 1 至 32 项。每项的键和值分别按旧字段和目标字段校验。
 
 每条记录按原始值匹配一次。未匹配的原值继续由目标契约校验。默认值直接按目标契约解释。移除和映射不能同时指向同一个源字段。
+
+## 换算整数单位
+
+可选的 `migration.scale` 按旧字段名指定正整数倍率，例如 `"scale": {"offsetSeconds": 1000}`。最多指定 64 个字段。倍率范围为 1 至 1,000,000，源字段和目标字段都必须是整数类型。字段可以同时改名，目标范围由新契约校验。
+
+每个原值精确乘一次。换算后超出目标范围的记录返回 `target_rejected`，不会产生回绕数值。默认值按目标单位提供，未出现在记录中的字段由原有默认值规则处理。
 
 ## CI 诊断输出
 

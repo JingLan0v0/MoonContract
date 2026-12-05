@@ -94,5 +94,29 @@ export function verify({ check, file, fixture }) {
   assert.match(check({ ...profiles, target: { fields: {} }, migration: {
     drop: ['mode'], remap: profiles.migration.remap,
   } }, 2), /cannot drop and remap/);
-  return { fixtureFiles: 9, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
+  const units = fixture('rehearse-scale-integer');
+  const converted = file('rehearse-scale-integer', 1);
+  assert.deepEqual([converted.passed, converted.total, converted.ready], [4, 5, false]);
+  const details = converted.records.map(row => row.details);
+  assert.deepEqual(details, [{ offset_ms: -3000 }, { offset_ms: 0 }, { offset_ms: 3000 },
+    [{ field: 'offset_ms', reason: 'value_outside_domain' }], { offset_ms: 500 }]);
+  const high = check({ ...units, records: [{ offsetSeconds: 1000000 }],
+    migration: { ...units.migration, scale: { offsetSeconds: 1000000 } } }, 1);
+  assert.deepEqual(high.records[0].details, details[3]);
+  const sameName = check({ ...units, target: { fields: { offsetSeconds: { type: 'int' } } },
+    migration: { scale: { offsetSeconds: 1000 } }, records: [{ offsetSeconds: 1000 }] });
+  assert.deepEqual(sameName.records[0].details, { offsetSeconds: 1000000 });
+  for (const scale of [0, -1, 1.5, 1000001, '1000']) {
+    assert.match(check({ ...units, migration: {
+      ...units.migration, scale: { offsetSeconds: scale },
+    } }, 2), /scale factor must be an integer/);
+  }
+  assert.match(check({ ...units, migration: { scale: { unknown: 2 } } }, 2), /scale must link integer fields/);
+  assert.match(check({ ...units, target: { fields: { offset_ms: { type: 'string' } } },
+    migration: { rename: units.migration.rename, scale: units.migration.scale },
+  }, 2), /scale must link integer fields/);
+  assert.match(check({ ...units, target: { fields: {} }, migration: {
+    drop: ['offsetSeconds'], scale: units.migration.scale,
+  } }, 2), /cannot drop and scale/);
+  return { fixtureFiles: 10, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
 }
