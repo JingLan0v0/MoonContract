@@ -1,3 +1,8 @@
+# MoonContract 0.1.4
+
+Published on 2026-12-05. The migration rehearsal examples covered 2/2 ready records and a blocked batch with 1/4 ready. They exercised non-overwriting defaults, field renames, destination collisions, source and target rejection. The explicit migration was applied to supplied records in memory.
+See [acceptance evidence](acceptance.md) for the verified source, package and install.
+
 # MoonContract 0.1.3
 
 Published on 2026-12-05. All 4 CLI fixtures produced identical output. Local medians for 18,000 validations against 64 fields with 32 enum values each were 266.4 ms before and 234.6 ms after, across seven runs each.
