@@ -60,7 +60,7 @@ fn difference(source : Domain, target : Domain) -> Json? {
 }
 
 ///|
-fn witness(source : Contract, extra : (String, Json)?) -> Json {
+fn required_record(source : Contract) -> Map[String, Json] {
   let record : Map[String, Json] = Map([])
   for name in source.names {
     let field = source.fields[name]
@@ -68,6 +68,12 @@ fn witness(source : Contract, extra : (String, Json)?) -> Json {
       record[name] = sample(field.domain)
     }
   }
+  record
+}
+
+///|
+fn witness(base : Map[String, Json], extra : (String, Json)?) -> Json {
+  let record = base.copy()
   if extra is Some((name, value)) {
     record[name] = value
   }
@@ -79,6 +85,18 @@ fn witness(source : Contract, extra : (String, Json)?) -> Json {
 /// Each finding carries a record admitted by source and rejected by target.
 pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
   let findings : Array[Finding] = []
+  let mut baseline : Map[String, Json]? = None
+  let make_witness = fn(extra : (String, Json)?) {
+    let base = match baseline {
+      Some(saved) => saved
+      None => {
+        let record = required_record(source)
+        baseline = Some(record)
+        record
+      }
+    }
+    witness(base, extra)
+  }
   for name in target.names {
     let next = target.fields[name]
     let previous = source.fields.get(name)
@@ -86,7 +104,7 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
       findings.push({
         field: name,
         reason: "new_required",
-        witness: witness(source, None),
+        witness: make_witness(None),
       })
     }
     match previous {
@@ -95,14 +113,14 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
           findings.push({
             field: name,
             reason: "narrowed_domain",
-            witness: witness(source, Some((name, value))),
+            witness: make_witness(Some((name, value))),
           })
         }
       None if source.open =>
         findings.push({
           field: name,
           reason: "previously_unrestricted",
-          witness: witness(source, Some((name, Json::null()))),
+          witness: make_witness(Some((name, Json::null()))),
         })
       None => ()
     }
@@ -113,8 +131,7 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
         findings.push({
           field: name,
           reason: "removed_field",
-          witness: witness(
-            source,
+          witness: make_witness(
             Some((name, sample(source.fields[name].domain))),
           ),
         })
@@ -130,7 +147,7 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
       findings.push({
         field: extra,
         reason: "closed_record",
-        witness: witness(source, Some((extra, Json::null()))),
+        witness: make_witness(Some((extra, Json::null()))),
       })
     }
   }

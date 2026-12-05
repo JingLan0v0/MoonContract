@@ -33,3 +33,27 @@ test "sorted enum scan retains the first missing value and accepts supersets" {
   assert_false(@contract.validate(target, findings[0].witness).is_empty())
   assert_true(@contract.compare(source, superset).is_empty())
 }
+
+///|
+test "editing one witness leaves the other required fields and records intact" {
+  let original =
+    #|{"fields":{"port":{"type":"int","required":true,"min":1,"max":9},"safe":{"type":"bool","required":true}}}
+  let tightened =
+    #|{"fields":{"port":{"type":"int","required":true,"min":1,"max":8},"safe":{"type":"string","required":true}}}
+  let source = @contract.parse_contract(@contract.parse_json(original))
+  let target = @contract.parse_contract(@contract.parse_json(tightened))
+  let findings = @contract.compare(source, target)
+  assert_eq(findings.length(), 2)
+  for f in findings {
+    assert_true(@contract.validate(source, f.witness).is_empty())
+    assert_false(@contract.validate(target, f.witness).is_empty())
+  }
+  guard findings[0].witness is Object(fields) else {
+    fail("expected a witness record")
+  }
+  fields["safe"] = Json::string("changed")
+  assert_eq(
+    findings[1].witness,
+    @contract.parse_json("{\"port\":1,\"safe\":false}"),
+  )
+}
