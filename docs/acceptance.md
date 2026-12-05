@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.5 publication on 2026-12-05
+
+The release source was `b977a58cf9acf5ee21fd4ff8a6920e0327064a02`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47533442139)
+passed on Windows and Ubuntu. All 33 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+The retired-field fixture accepted both records after applying the explicit drop rule. Without the rule, the target rejected the record retaining the legacy field. Both build modes also rejected duplicate, unknown, still-declared and conflicting drop rules. All seven CLI fixtures passed.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.5) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.5.zip)
+matched the publisher archive and registry SHA-256 `1ba1a7457525ae687034fb27daf4b20058be9609f0f366415d9b5b1b6f7af81f`.
+Registry publication timestamp: 2026-12-05T14:58:42.663518+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer exercised explicit retirement and verified that the source JSON was intact.
+
 ## Mooncakes 0.1.4 publication on 2026-12-05
 
 The release source was `ca7c5f3ed488e9326b11db8e030688e6d88415e5`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47521774836)

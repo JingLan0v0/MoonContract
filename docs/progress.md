@@ -1,3 +1,8 @@
+# MoonContract 0.1.5
+
+Published on 2026-12-05. The retired-field fixture accepted both records after applying the explicit drop rule. Without the rule, the target rejected the record retaining the legacy field. Both build modes also rejected duplicate, unknown, still-declared and conflicting drop rules. All seven CLI fixtures passed.
+See [acceptance evidence](acceptance.md) for the verified source, package and install.
+
 # MoonContract 0.1.4
 
 Published on 2026-12-05. The migration rehearsal examples covered 2/2 ready records and a blocked batch with 1/4 ready. They exercised non-overwriting defaults, field renames, destination collisions, source and target rejection. The explicit migration was applied to supplied records in memory.
