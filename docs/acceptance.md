@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.1 publication on 2026-12-05
+
+The release source was `5c093688f58bef8669dd3b3a778c0c8805239e8d`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47506941794)
+passed on Windows and Ubuntu. All 28 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+The four CLI fixtures produced identical output. Local medians for 900 comparisons of two 64-field contracts with 32 enum values per field were 237.9 ms before and 136.7 ms after, across seven runs each.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.1) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.1.zip)
+matched the publisher archive and registry SHA-256 `68b02c22660cc404a1ebc0ee49c49aeb3441545c584a2f49de51fd32089b19cf`.
+Registry publication timestamp: 2026-12-05T09:59:05.422453+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer replayed the first missing enum value against both contracts.
+
 ## Mooncakes 0.1.0 publication on 2026-12-05
 
 The release source was `16e2434b6637fc4f35adedc19aa19be3163782b6`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47473270809)
