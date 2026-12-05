@@ -1,0 +1,54 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "fields": {
+      "offsetMilliseconds": {
+        "type": "int",
+        "min": -1000000,
+        "max": 1000000
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "offset_s": {
+        "type": "int",
+        "required": true,
+        "min": -10,
+        "max": 10
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "offsetMilliseconds": "offset_s"
+    },
+    "divide": {
+      "offsetMilliseconds": 1000
+    },
+    "defaults": {
+      "offset_s": 1
+    }
+  },
+  "records": [
+    {
+      "offsetMilliseconds": -3000
+    },
+    {
+      "offsetMilliseconds": 0
+    },
+    {
+      "offsetMilliseconds": 3000
+    },
+    {
+      "offsetMilliseconds": 1501
+    },
+    {
+      "offsetMilliseconds": -1501
+    },
+    {
+      "offsetMilliseconds": 100000
+    },
+    {}
+  ]
+}

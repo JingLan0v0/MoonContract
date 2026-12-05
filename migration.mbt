@@ -10,12 +10,18 @@ fn optional_object(
 }
 
 ///|
+priv enum NumberConversion {
+  Multiply(Int32)
+  Divide(Int32)
+}
+
+///|
 priv struct Migration {
   renames : Map[String, String]
   defaults : Map[String, Json]
   drops : Map[String, Bool]
   remaps : Map[String, Map[String, Json]]
-  scales : Map[String, Int32]
+  numbers : Map[String, NumberConversion]
 }
 
 ///|
@@ -67,37 +73,40 @@ fn read_remaps(
 }
 
 ///|
-fn read_scales(
+fn read_factors(
   raw : Json?,
+  operation : String,
   source : Contract,
   target : Contract,
   moves : Map[String, String],
   drops : Map[String, Bool],
 ) -> Map[String, Int32] raise ContractError {
-  let spec = optional_object(raw, "scale")
+  let spec = optional_object(raw, operation)
   if spec.length() > 64 {
-    raise ContractError("scale accepts at most 64 fields")
+    raise ContractError(operation + " accepts at most 64 fields")
   }
-  let scales : Map[String, Int32] = Map([])
+  let factors : Map[String, Int32] = Map([])
   for name, value in spec {
     if drops.contains(name) {
-      raise ContractError("cannot drop and scale the same field: " + name)
+      raise ContractError(
+        "cannot drop and " + operation + " the same field: " + name,
+      )
     }
     let dest = moves.get(name).unwrap_or(name)
     guard source.fields.get(name) is Some(old_field) &&
       old_field.domain is Integer(_, _) &&
       target.fields.get(dest) is Some(new_field) &&
       new_field.domain is Integer(_, _) else {
-      raise ContractError("scale must link integer fields: " + name)
+      raise ContractError(operation + " must link integer fields: " + name)
     }
     guard integer_value(value) is Some(factor) && factor > 0 else {
       raise ContractError(
-        "scale factor must be an integer in 1..1000000: " + name,
+        operation + " factor must be an integer in 1..1000000: " + name,
       )
     }
-    scales[name] = factor
+    factors[name] = factor
   }
-  scales
+  factors
 }
 
 ///|
@@ -107,7 +116,7 @@ fn read_migration(
   target : Contract,
 ) -> Migration raise ContractError {
   let spec = object(raw, "migration")
-  keys(spec, ["rename", "defaults", "drop", "remap", "scale"])
+  keys(spec, ["rename", "defaults", "drop", "remap", "scale", "divide"])
   let renames = optional_object(spec.get("rename"), "rename")
   let defaults = optional_object(spec.get("defaults"), "defaults")
   if renames.length() > 64 || defaults.length() > 64 {
@@ -159,8 +168,33 @@ fn read_migration(
     }
   }
   let remaps = read_remaps(spec.get("remap"), source, target, moves, drops)
-  let scales = read_scales(spec.get("scale"), source, target, moves, drops)
-  { renames: moves, defaults: defaults.copy(), drops, remaps, scales, }
+  let scales = read_factors(
+    spec.get("scale"),
+    "scale",
+    source,
+    target,
+    moves,
+    drops,
+  )
+  let divisors = read_factors(
+    spec.get("divide"),
+    "divide",
+    source,
+    target,
+    moves,
+    drops,
+  )
+  let numbers : Map[String, NumberConversion] = Map([])
+  for name, factor in scales {
+    numbers[name] = Multiply(factor)
+  }
+  for name, divisor in divisors {
+    if numbers.contains(name) {
+      raise ContractError("cannot scale and divide the same field: " + name)
+    }
+    numbers[name] = Divide(divisor)
+  }
+  { renames: moves, defaults: defaults.copy(), drops, remaps, numbers, }
 }
 
 ///|
@@ -262,7 +296,7 @@ fn apply_batch(
   include_values : Bool,
 ) -> (Json, Bool) {
   let { source, target, rules, default_names, } = plan
-  let { renames, defaults, drops, remaps, scales, } = rules
+  let { renames, defaults, drops, remaps, numbers, } = rules
   let mut passed = 0
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
@@ -287,10 +321,18 @@ fn apply_batch(
         return check_entry("rename_collision", i, Json::string(to))
       }
       let value = original[name]
-      changed[to] = if scales.get(name) is Some(factor) &&
+      changed[to] = if numbers.get(name) is Some(conversion) &&
         integer_value(value) is Some(n) {
-        // Each operand is bounded by 1,000,000, so the Double product is exact.
-        Json::number(n.to_double() * factor.to_double())
+        match conversion {
+          // Each operand is bounded by 1,000,000, so the Double product is exact.
+          Multiply(factor) => Json::number(n.to_double() * factor.to_double())
+          Divide(divisor) => {
+            if n % divisor != 0 {
+              return check_entry("inexact_division", i, Json::string(to))
+            }
+            Json::number((n / divisor).to_double())
+          }
+        }
       } else {
         match (value, remaps.get(name)) {
           (String(label), Some(choices)) => choices.get(label).unwrap_or(value)

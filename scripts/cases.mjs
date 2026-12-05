@@ -118,5 +118,29 @@ export function verify({ check, file, fixture }) {
   assert.match(check({ ...units, target: { fields: {} }, migration: {
     drop: ['offsetSeconds'], scale: units.migration.scale,
   } }, 2), /cannot drop and scale/);
-  return { fixtureFiles: 10, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
+  const divided = fixture('rehearse-divide-integer');
+  const division = file('rehearse-divide-integer', 1);
+  assert.deepEqual([division.passed, division.total, division.ready], [4, 7, false]);
+  assert.deepEqual(division.records.map(row => row.outcome), [
+    'ready', 'ready', 'ready', 'inexact_division', 'inexact_division', 'target_rejected', 'ready',
+  ]);
+  assert.deepEqual(division.records.map(row => row.details), [
+    { offset_s: -3 }, { offset_s: 0 }, { offset_s: 3 }, 'offset_s', 'offset_s',
+    [{ field: 'offset_s', reason: 'value_outside_domain' }], { offset_s: 1 },
+  ]);
+  for (const divisor of [0, -1, 1.5, 1000001, '1000']) {
+    assert.match(check({ ...divided, migration: {
+      ...divided.migration, divide: { offsetMilliseconds: divisor },
+    } }, 2), /divide factor must be an integer/);
+  }
+  assert.match(check({ ...divided, migration: {
+    ...divided.migration, scale: { offsetMilliseconds: 2 },
+  } }, 2), /cannot scale and divide/);
+  assert.match(check({ ...divided, target: { fields: {} }, migration: {
+    drop: ['offsetMilliseconds'], divide: { offsetMilliseconds: 1000 },
+  } }, 2), /cannot drop and divide/);
+  const diagnosticDivision = check({ ...divided, report: 'diagnostics' }, 1);
+  assert.equal(diagnosticDivision.records[0].details, null);
+  assert.equal(diagnosticDivision.records[3].details, 'offset_s');
+  return { fixtureFiles: 11, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
 }
