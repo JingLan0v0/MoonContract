@@ -7,9 +7,11 @@
 | `rehearse-ready.json` | 对两条已有配置执行改名和补默认值 | 2/2 就绪。原有 `region=core` 保留。退出 0。 |
 | `rehearse-blocked.json` | 排查旧数据越界、目标字段已存在及旧字段缺失 | 1/4 就绪。逐条区分新契约拒绝、改名冲突与旧契约拒绝。退出 1。 |
 
+| `rehearse-retired-field.json` | 从两条旧配置移除退役的 `legacyTracing`，同时改名并填默认值 | 2/2 就绪。清空 `drop` 再试，保留旧字段的记录会被关闭额外字段的新契约拒绝。 |
+
 从仓库根目录构建 `moon build cmd/main --target js --release --deny-warn`，再运行 `node _build/js/release/build/cmd/main/main.js examples/rehearse-blocked.json`。生产接入可用退出码阻断部署，并按报告的零起始记录索引定位原配置。
 
-请求由 `source`、`target`、`migration` 和 `records` 构成。每批最多 256 条。迁移显式指定一对一字段改名和补默认值，在副本上执行，再逐条校验。已有值不会被默认值覆盖。结果只说明输入批次是否就绪。
+请求由 `source`、`target`、`migration` 和 `records` 构成。每批最多 256 条。迁移在副本上执行字段改名、显式移除和补默认值，再逐条校验。可选的 `drop` 数组最多 64 项，只允许填写旧契约声明且新契约已移除的字段。同一字段不能同时用于改名和移除。旧记录先通过校验，缺席的可选退役字段无需处理。已有值不会被默认值覆盖，未列入规则的额外字段仍会留给新契约校验。
 
 ## 与 EvoWitness 的范围
 

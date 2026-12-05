@@ -1,0 +1,64 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "fields": {
+      "id": {
+        "type": "string",
+        "required": true
+      },
+      "timeoutSeconds": {
+        "type": "int",
+        "required": true,
+        "min": 1,
+        "max": 120
+      },
+      "legacyTracing": {
+        "type": "bool"
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "id": {
+        "type": "string",
+        "required": true
+      },
+      "timeout_s": {
+        "type": "int",
+        "required": true,
+        "min": 1,
+        "max": 60
+      },
+      "region": {
+        "type": "string",
+        "required": true,
+        "allowed": [
+          "edge",
+          "core"
+        ]
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "timeoutSeconds": "timeout_s"
+    },
+    "drop": [
+      "legacyTracing"
+    ],
+    "defaults": {
+      "region": "edge"
+    }
+  },
+  "records": [
+    {
+      "id": "api",
+      "timeoutSeconds": 15,
+      "legacyTracing": true
+    },
+    {
+      "id": "worker",
+      "timeoutSeconds": 45
+    }
+  ]
+}

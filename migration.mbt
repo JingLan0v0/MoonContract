@@ -10,13 +10,20 @@ fn optional_object(
 }
 
 ///|
+priv struct Migration {
+  renames : Map[String, String]
+  defaults : Map[String, Json]
+  drops : Map[String, Bool]
+}
+
+///|
 fn read_migration(
   raw : Json,
   source : Contract,
   target : Contract,
-) -> (Map[String, String], Map[String, Json]) raise ContractError {
+) -> Migration raise ContractError {
   let spec = object(raw, "migration")
-  keys(spec, ["rename", "defaults"])
+  keys(spec, ["rename", "defaults", "drop"])
   let renames = optional_object(spec.get("rename"), "rename")
   let defaults = optional_object(spec.get("defaults"), "defaults")
   if renames.length() > 64 || defaults.length() > 64 {
@@ -47,7 +54,27 @@ fn read_migration(
       )
     }
   }
-  (moves, defaults)
+  let drops : Map[String, Bool] = Map([])
+  if spec.get("drop") is Some(drop) {
+    guard drop is Array(names) && names.length() <= 64 else {
+      raise ContractError("drop must be an array of at most 64 field names")
+    }
+    for raw_name in names {
+      guard raw_name is String(name) &&
+        source.fields.contains(name) &&
+        !target.fields.contains(name) else {
+        raise ContractError("drop must name a retired source field")
+      }
+      if moves.contains(name) {
+        raise ContractError("cannot drop and rename the same field: " + name)
+      }
+      if drops.contains(name) {
+        raise ContractError("duplicate drop field: " + name)
+      }
+      drops[name] = true
+    }
+  }
+  { renames: moves, defaults, drops, }
 }
 
 ///|
@@ -90,7 +117,7 @@ fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
   }
   let source = parse_contract(old_schema)
   let target = parse_contract(new_schema)
-  let (renames, defaults) = read_migration(migration, source, target)
+  let { renames, defaults, drops, } = read_migration(migration, source, target)
   let default_names : Array[String] = []
   for name in defaults.keys() {
     default_names.push(name)
@@ -112,6 +139,9 @@ fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
     }
     original_names.sort()
     for name in original_names {
+      if drops.contains(name) {
+        continue
+      }
       let to = renames.get(name).unwrap_or(name)
       if changed.contains(to) {
         return check_entry("rename_collision", i, Json::string(to))

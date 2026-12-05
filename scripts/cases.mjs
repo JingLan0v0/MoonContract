@@ -35,5 +35,23 @@ export function verify({ check, file, fixture }) {
   const swapped = check({ mode: 'rehearse', source: swap, target: swap,
     migration: { rename: { a: 'b', b: 'a' } }, records: [{ a: 1, b: 2 }] });
   assert.deepEqual(swapped.records[0].details, { a: 2, b: 1 });
-  return { fixtureFiles: 6, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
+  const retired = fixture('rehearse-retired-field');
+  const retiredReport = file('rehearse-retired-field', 0);
+  assert.deepEqual(retiredReport.records.map(row => row.details), [
+    { id: 'api', timeout_s: 15, region: 'edge' },
+    { id: 'worker', timeout_s: 45, region: 'edge' },
+  ]);
+  const withoutDrop = check({ ...retired, migration: { ...retired.migration, drop: [] } }, 1);
+  assert.deepEqual(withoutDrop.records[0].details, [{ field: 'legacyTracing', reason: 'unknown_field' }]);
+  assert.equal(withoutDrop.records[1].outcome, 'ready');
+  for (const [drop, message] of [
+    [['legacyTracing', 'legacyTracing'], /duplicate drop field/],
+    [['notDeclared'], /drop must name a retired source field/],
+    [['id'], /drop must name a retired source field/],
+    [['timeoutSeconds'], /cannot drop and rename/],
+    [null, /drop must be an array/],
+  ]) {
+    assert.match(check({ ...retired, migration: { ...retired.migration, drop } }, 2), message);
+  }
+  return { fixtureFiles: 7, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
 }

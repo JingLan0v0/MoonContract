@@ -1,6 +1,6 @@
 name = "JingLan0v0/contract"
 
-version = "0.1.4"
+version = "0.1.5"
 
 repository = "https://github.com/JingLan0v0/MoonContract"
 
@@ -12,4 +12,4 @@ preferred_target = "js"
 
 supported_targets = "js"
 
-description = "Decide compatibility between flat JSON record contracts and produce concrete counterexamples."
+description = "Compare flat JSON contracts and rehearse explicit migrations on supplied records."
