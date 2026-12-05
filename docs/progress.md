@@ -1,3 +1,8 @@
+# MoonContract 0.1.11
+
+Published on 2026-12-06. Twelve CLI fixtures passed. The same nullable migration manifest was rejected as invalid by 0.1.10. In 0.1.11, three of five records were ready. Explicit null survived rename, a present integer was converted, and an absent field received the default. The other records had a nonzero remainder or violated the target range. Replaying the compatibility findings confirmed that removing nullability breaks existing null-valued records.
+See [acceptance evidence](acceptance.md) for the verified source, package and install.
+
 # MoonContract 0.1.10
 
 Published on 2026-12-06. Eleven CLI fixtures passed. Reverse unit conversion accepted exact signed quotients and zero, rejected positive and negative remainders, and kept target-range validation and target-unit defaults. The upgrade fixture returned four ready records out of seven. The tests also rejected invalid divisors, conflicting conversions and dropped inputs.

@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.11 publication on 2026-12-06
+
+The release source was `59e88fdf83286c00d97b47a8109ea92dd58431f3`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47548100003)
+passed on Windows and Ubuntu. All 39 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Twelve CLI fixtures passed. The same nullable migration manifest was rejected as invalid by 0.1.10. In 0.1.11, three of five records were ready. Explicit null survived rename, a present integer was converted, and an absent field received the default. The other records had a nonzero remainder or violated the target range. Replaying the compatibility findings confirmed that removing nullability breaks existing null-valued records.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.11) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.11.zip)
+matched the publisher archive and registry SHA-256 `4f8954fe6d07fe78fc3c91a78d69768b403675ea5ba7e136a8740f34fa4e9872`.
+Registry publication timestamp: 2026-12-05T17:30:03.488696+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer confirmed explicit null, missing-field defaults, and witness replay.
+
 ## Mooncakes 0.1.10 publication on 2026-12-06
 
 The release source was `c18063e48931be86aaeba7f56a2f2a10492d86a5`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47547126367)
