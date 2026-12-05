@@ -104,7 +104,12 @@ fn migration_issues(items : Array[Violation]) -> Json {
 
 ///|
 fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
-  keys(request, ["mode", "source", "target", "migration", "records"])
+  keys(request, ["mode", "source", "target", "migration", "records", "report"])
+  let include_values = match request.get("report") {
+    None | Some(String("full")) => true
+    Some(String("diagnostics")) => false
+    _ => raise ContractError("report must be full or diagnostics")
+  }
   guard request.get("source") is Some(old_schema) &&
     request.get("target") is Some(new_schema) &&
     request.get("migration") is Some(migration) &&
@@ -159,7 +164,7 @@ fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
       return check_entry("target_rejected", i, migration_issues(target_issues))
     }
     passed += 1
-    check_entry("ready", i, updated)
+    check_entry("ready", i, if include_values { updated } else { Json::null() })
   })
   let all_ready = passed == records.length()
   (

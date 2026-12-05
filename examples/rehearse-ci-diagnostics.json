@@ -1,0 +1,70 @@
+{
+  "mode": "rehearse",
+  "report": "diagnostics",
+  "source": {
+    "open": true,
+    "fields": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "timeoutSeconds": {
+        "type": "int",
+        "required": true,
+        "min": 1,
+        "max": 120
+      }
+    }
+  },
+  "target": {
+    "open": true,
+    "fields": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "timeout_s": {
+        "type": "int",
+        "required": true,
+        "min": 1,
+        "max": 60
+      },
+      "region": {
+        "type": "string",
+        "required": true
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "timeoutSeconds": "timeout_s"
+    },
+    "defaults": {
+      "region": "demo-default-marker"
+    }
+  },
+  "records": [
+    {
+      "name": "demo-ready-marker",
+      "timeoutSeconds": 15,
+      "metadata": {
+        "example": "demo-nested-marker"
+      }
+    },
+    {
+      "name": "demo-target-marker",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "demo-collision-marker",
+      "timeoutSeconds": 15,
+      "timeout_s": 30
+    },
+    {
+      "timeoutSeconds": 10,
+      "metadata": {
+        "example": "demo-source-marker"
+      }
+    }
+  ]
+}

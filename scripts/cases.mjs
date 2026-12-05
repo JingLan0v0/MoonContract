@@ -53,5 +53,23 @@ export function verify({ check, file, fixture }) {
   ]) {
     assert.match(check({ ...retired, migration: { ...retired.migration, drop } }, 2), message);
   }
-  return { fixtureFiles: 7, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
+  const logRequest = fixture('rehearse-ci-diagnostics');
+  const diagnostic = file('rehearse-ci-diagnostics', 1);
+  const { report: _, ...original } = logRequest;
+  const full = check(original, 1);
+  assert.deepEqual(check({ ...original, report: 'full' }, 1), full);
+  assert.deepEqual(diagnostic, {
+    ...full,
+    records: full.records.map(row => row.outcome === 'ready' ? { ...row, details: null } : row),
+  });
+  assert.deepEqual(diagnostic.records.map(r => r.outcome),
+    ['ready', 'target_rejected', 'rename_collision', 'source_rejected']);
+  assert.doesNotMatch(JSON.stringify(diagnostic), /demo-.*?-marker/);
+  const ready = check({ ...logRequest, records: logRequest.records.slice(0, 1) });
+  assert.deepEqual(ready, { ready: true, passed: 1, total: 1,
+    records: [{ index: 0, outcome: 'ready', details: null }] });
+  for (const report of ['missing', null, false]) {
+    assert.match(check({ ...original, report }, 2), /report must be full or diagnostics/);
+  }
+  return { fixtureFiles: 8, replayedWitnesses: breaking.findings.length, openRecordFindings: open.findings.length };
 }
