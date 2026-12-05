@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.13 publication on 2026-12-06
+
+The release source was `b7170c33dbba50e3d84b9063f94d84c80b9393b7`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47549451802)
+passed on Windows and Ubuntu. All 41 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Fourteen CLI fixtures passed. The same nullable string migration was rejected as invalid by 0.1.12. In 0.1.13, five of six records were ready. A retired string choice mapped to an explicit null, existing null values still used their configured replacement, and an unmapped retired choice remained a target violation.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.13) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.13.zip)
+matched the publisher archive and registry SHA-256 `95c2ac6dbb2065b2c9877d805b337b013332e05967d9b9d8792f81ff828ccd62`.
+Registry publication timestamp: 2026-12-05T17:44:01.062863+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer checked a null mapping, source-null replacement and string mapping.
+
 ## Mooncakes 0.1.12 publication on 2026-12-06
 
 The release source was `15e6fc65331277461720288faa1629d701f7ccdb`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47548650318)

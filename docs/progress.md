@@ -1,3 +1,8 @@
+# MoonContract 0.1.13
+
+Published on 2026-12-06. Fourteen CLI fixtures passed. The same nullable string migration was rejected as invalid by 0.1.12. In 0.1.13, five of six records were ready. A retired string choice mapped to an explicit null, existing null values still used their configured replacement, and an unmapped retired choice remained a target violation.
+See [acceptance evidence](acceptance.md) for the verified source, package and install.
+
 # MoonContract 0.1.12
 
 Published on 2026-12-06. Thirteen CLI fixtures passed. The same six records were rehearsed with the old rules on 0.1.11 and with explicit null replacement on 0.1.12. The new rule raised readiness from three to four records. The null value was replaced after rename in target units. Missing values still used the independent default. Exact numeric conversions, zero, nonzero remainders and target violations kept their existing outcomes.
