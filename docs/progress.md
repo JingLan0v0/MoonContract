@@ -1,3 +1,8 @@
+# MoonContract 0.1.17
+
+Published on 2026-12-06. The isolated regression failed on 0.1.16 when editing a successful rehearsal report mutated the original JSON input and linked previews. In 0.1.17 successful full previews own their nested objects and arrays. Mutating one preview leaves the original input and another preview independent. The CLI report remained byte-identical for a nested JSON input, including the original number spelling.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.16
 
 Published on 2026-12-06. Seventeen CLI fixtures passed. Version 0.1.15 rejected a rename from an unmodeled field in an open source contract. Version 0.1.16 rehearsed the same six records, migrated two, and reported a colliding target name, invalid source data and target type or enum violations.

@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.17 publication on 2026-12-06
+
+The release source was `d7768faf882fa3fde158c07f9fce393f241bab61`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47604448889)
+passed on Windows and Ubuntu. All 44 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+The isolated regression failed on 0.1.16 when editing a successful rehearsal report mutated the original JSON input and linked previews. In 0.1.17 successful full previews own their nested objects and arrays. Mutating one preview leaves the original input and another preview independent. The CLI report remained byte-identical for a nested JSON input, including the original number spelling.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.17) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.17.zip)
+matched the publisher archive and registry SHA-256 `f30c2b0dbb1de68f8c9ea1991e3ea9a85cccbb10ad045bf4aa1142fb13e0d9bb`.
+Registry publication timestamp: 2026-12-06T03:41:12.657632+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer independently reproduced the edit-in-isolation test across both previews.
+
 ## Mooncakes 0.1.16 publication on 2026-12-06
 
 The release source was `1c967e4d39e17e4c17a8bc12509b0ab62df9a288`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47603685990)
