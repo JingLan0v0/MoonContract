@@ -57,9 +57,8 @@ fn keys(
 ///|
 fn boolean_option(value : Json?, label : String) -> Bool raise ContractError {
   match value {
-    None => false
-    Some(v) if v == Json::boolean(true) => true
-    Some(v) if v == Json::boolean(false) => false
+    None | Some(False) => false
+    Some(True) => true
     _ => raise ContractError(label + " must be boolean")
   }
 }
@@ -198,7 +197,7 @@ fn accepts(domain : Domain, value : Json) -> Bool {
       integer_value(value) is Some(n) && n >= low && n <= high
     Text(None) => value is String(_)
     Text(Some(allowed)) => value is String(s) && allowed.members.contains(s)
-    Flag => value == Json::boolean(false) || value == Json::boolean(true)
+    Flag => value is (True | False)
   }
 }
 

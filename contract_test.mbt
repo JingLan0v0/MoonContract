@@ -39,3 +39,27 @@ test "enum validation is exact for empty, Unicode and differently cased strings"
     assert_eq(faults.map(f => f.reason), ["value_outside_domain"])
   }
 }
+
+///|
+test "non-nullable flags accept only JSON booleans" {
+  let raw =
+    #|{"open":false,"fields":{"enabled":{"type":"bool","required":false,"nullable":false}}}
+  let schema = @contract.parse_contract(@contract.parse_json(raw))
+  for accepted in ["{}", "{\"enabled\":false}", "{\"enabled\":true}"] {
+    assert_true(
+      @contract.validate(schema, @contract.parse_json(accepted)).is_empty(),
+    )
+  }
+  for invalid in ["null", "0", "1", "\"false\"", "\"true\"", "[]", "{}"] {
+    let record = @contract.parse_json("{\"enabled\":" + invalid + "}")
+    assert_eq(@contract.validate(schema, record).map(fault => fault.reason), [
+      "value_outside_domain",
+    ])
+  }
+  assert_eq(
+    @contract.validate(schema, @contract.parse_json("{\"extra\":false}")).map(fault => {
+      fault.reason
+    }),
+    ["unknown_field"],
+  )
+}
