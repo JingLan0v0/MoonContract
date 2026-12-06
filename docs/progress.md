@@ -1,3 +1,8 @@
+# MoonContract 0.1.29
+
+Published on 2026-12-06. For a local Release comparison of two already parsed 64-field contracts, including 48 integers, median time changed from 5.52 to 4.49 microseconds per comparison after 3,000 warmups and 21 interleaved batches of 1,500 comparisons. This excludes parsing, serialization, and Node startup. The output matched 0.1.28 byte for byte for 144 ordered domain pairs in both directions, and 238 counterexamples were independently checked against both domains.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.28
 
 Published on 2026-12-06. In a local Release comparison with 0.1.27 on 256 sparse records (224 unchanged) and 65 presence-triggered rules, median prepared-batch time was 0.576 to 0.165 ms for diagnostics and 0.628 to 0.221 ms for full previews. Each measurement used 30 warmups and 21 interleaved batches of 15 runs. It excluded plan preparation, input parsing, serialization, and Node startup. Both successful reports and rejected rows matched byte for byte.
