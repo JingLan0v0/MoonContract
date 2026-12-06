@@ -58,7 +58,7 @@
 
 ## 批量复用同一份迁移规则
 
-库调用方可以先执行 `parse_contract` 解析新旧契约，再调用 `prepare_rehearsal(source, target, migration)` 校验规则。得到的计划可对不同批次调用 `plan.run(records)`，每批 1 至 256 条。设置 `diagnostics=true` 可以省略成功值。返回结构和就绪布尔值与一次性 `execute` 相同。规则和默认值在准备时固定，调用方随后修改原规则输入不会影响已准备的计划。完整报告中的 `details` 自持嵌套的 JSON 对象和数组，调用方可以编辑预览结果，输入记录和其他预览行不会随之变化。
+库调用方可以先执行 `parse_contract` 解析新旧契约，再调用 `prepare_rehearsal(source, target, migration)` 校验规则。得到的计划可对不同批次调用 `plan.run(records)`，每批 1 至 256 条。设置 `diagnostics=true` 可以省略成功值。返回结构和就绪布尔值与一次性 `execute` 相同。规则和默认值在准备时固定，调用方随后修改原规则输入不会影响已准备的计划。完整报告复用迁移时已构造的顶层对象。其中的 `details` 自持嵌套的 JSON 对象和数组，调用方可以编辑预览结果，输入记录和其他预览行不会随之变化。
 
 ## 与 EvoWitness 的范围
 

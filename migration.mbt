@@ -371,8 +371,8 @@ priv enum PreviewContainer {
 }
 
 ///|
-/// Give caller-owned arrays and objects to a successful full preview.
-fn copy_preview(value : Json) -> Json {
+/// Detach nested arrays and objects from the input before returning a preview.
+fn detach_preview_fields(fields : Map[String, Json]) -> Unit {
   let pending : Array[PreviewContainer] = []
   let copy_node = fn(value : Json) -> Json {
     match value {
@@ -389,7 +389,13 @@ fn copy_preview(value : Json) -> Json {
       _ => value
     }
   }
-  let preview = copy_node(value)
+  // The record map is already owned by this preview. Replace only child containers.
+  for name, value in fields {
+    match value {
+      Object(_) | Array(_) => fields[name] = copy_node(value)
+      _ => ()
+    }
+  }
   while pending.pop() is Some(container) {
     match container {
       PreviewObject(source, target) =>
@@ -402,7 +408,6 @@ fn copy_preview(value : Json) -> Json {
         }
     }
   }
-  preview
 }
 
 ///|
@@ -511,12 +516,13 @@ fn apply_batch(
       return check_entry("target_rejected", i, migration_issues(target_issues))
     }
     passed += 1
-    let details = if !include_values {
-      Json::null()
-    } else if target.open {
-      copy_preview(updated)
-    } else {
+    let details = if include_values {
+      if target.open && updated is Object(fields) {
+        detach_preview_fields(fields)
+      }
       updated
+    } else {
+      Json::null()
     }
     check_entry("ready", i, details)
   })

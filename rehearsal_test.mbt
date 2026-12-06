@@ -67,6 +67,7 @@ test "a rehearsal preview owns its nested JSON values" {
   }
   rule["label"] = Json::string("preview")
   rules.push(Json::null())
+  preview["local_only"] = Json::boolean(true)
   assert_eq(input, expected)
   assert_eq(second["details"], expected)
   guard input is Object(record) &&
