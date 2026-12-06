@@ -229,3 +229,45 @@ test "prepared target checks keep changed rows and undeclared input fields" {
     }
   }
 }
+
+///|
+test "wide closed previews preserve key order and own their fields" {
+  let names = [
+    "a", "b", "é", "aa", "zz", "漢字", "🐟", "f00", "f01", "f02", "f03", "f04",
+    "f05", "f06", "f07", "f08", "f09", "f10",
+  ]
+  let number = @contract.parse_json("{\"type\":\"int\"}")
+  let declaration = Json::object(
+    Map([("fields", Json::object(Map(names.map(name => (name, number)))))]),
+  )
+  let schema = @contract.parse_contract(declaration)
+  let plan = @contract.prepare_rehearsal(schema, schema, Json::object(Map([])))
+  let entries = names.map(name => (name, Json::number(3.0)))
+  let ordered = Json::object(Map(entries))
+  let reverse = Json::object(Map(entries.rev()))
+  let large : Map[String, Json] = Map([], capacity=1024)
+  for name in names {
+    large[name] = Json::number(3.0)
+  }
+  let (out, ready) = plan.run([ordered, ordered, reverse, Json::object(large)])
+  assert_true(ready)
+  guard out is Object(summary) &&
+    summary["records"] is Array(rows) &&
+    ordered is Object(input) &&
+    rows[0] is Object(first) &&
+    first["details"] is Object(preview) &&
+    rows[1] is Object(second) &&
+    rows[2] is Object(third) &&
+    rows[3] is Object(fourth) &&
+    fourth["details"] is Object(compact) else {
+    fail("expected four complete previews")
+  }
+  let serialized = ordered.stringify()
+  assert_eq(preview.keys().to_array(), names)
+  assert_eq(third["details"].stringify(), serialized)
+  assert_eq(fourth["details"].stringify(), serialized)
+  assert_true(compact.capacity() < large.capacity())
+  preview["a"] = Json::number(5.0)
+  assert_eq(input["a"], Json::number(3.0))
+  assert_eq(second["details"].stringify(), serialized)
+}

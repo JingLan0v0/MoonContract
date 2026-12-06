@@ -476,6 +476,21 @@ fn detach_preview_fields(fields : Map[String, Json]) -> Unit {
 }
 
 ///|
+fn keys_match_preview_order(
+  record : Map[String, Json],
+  names : Array[String],
+) -> Bool {
+  let mut index = 0
+  for key in record.keys() {
+    if key != names[index] {
+      return false
+    }
+    index += 1
+  }
+  true
+}
+
+///|
 fn apply_batch(
   plan : Rehearsal,
   records : Array[Json],
@@ -522,6 +537,14 @@ fn apply_batch(
       null_replacement_names.any(name => original.get(name) is Some(Null))
     let updated = if !include_values && !needs_migration {
       record
+    } else if !needs_migration &&
+      complete_source_names is Some(names) &&
+      names.length() >= 16 &&
+      names.length() == original.length() &&
+      original.capacity() / 4 <= names.length() &&
+      keys_match_preview_order(original, names) {
+      // Copy the table without sorting or reinserting already ordered keys.
+      Json::object(original.copy())
     } else {
       // A validated closed record with this count has every declared field.
       let complete_order = complete_source_names.filter(names => {
