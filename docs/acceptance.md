@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.20 publication on 2026-12-06
+
+The release source was `884ed4de2223fc05a00f9b09ff1ac30d30a6a557`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47606433578)
+passed on Windows and Ubuntu. All 47 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Twenty CLI fixtures passed. On 256 records with 96 extra fields each and an empty migration recipe, the local Release execution median fell from 12.29 ms to 0.10 ms. This measurement excluded JSON parsing and Node startup and used 15 interleaved batches of eight runs each. Successful diagnostic reports, rejected diagnostic reports and complete preview output all matched 0.1.19 byte for byte.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.20) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.20.zip)
+matched the publisher archive and registry SHA-256 `8d80a44f14f69775e4108cf65cc0b1a2bf18b3c6d9961782b62506fd796dfdb1`.
+Registry publication timestamp: 2026-12-06T04:05:57.540986+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed prepared rehearsal confirmed empty-rule diagnostic results for accepted and rejected records.
+
 ## Mooncakes 0.1.19 publication on 2026-12-06
 
 The release source was `169fa3c10ccc4fd14aec4bf2560ef9807da9acdc`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47605656653)

@@ -1,3 +1,8 @@
+# MoonContract 0.1.20
+
+Published on 2026-12-06. Twenty CLI fixtures passed. On 256 records with 96 extra fields each and an empty migration recipe, the local Release execution median fell from 12.29 ms to 0.10 ms. This measurement excluded JSON parsing and Node startup and used 15 interleaved batches of eight runs each. Successful diagnostic reports, rejected diagnostic reports and complete preview output all matched 0.1.19 byte for byte.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.19
 
 Published on 2026-12-06. Nineteen CLI fixtures passed. The published 0.1.18 CLI rejected a recipe with several legacy names for a single target field. The same explicit merge recipe in 0.1.19 migrated five of eight records, including alternatives expressed in different units. Conflicting values, inexact division and values outside the target contract were all blocked. Strict mode still rejected a duplicate rename destination.
