@@ -1,3 +1,8 @@
+# MoonContract 0.1.33
+
+Published on 2026-12-06. A local Release comparison used 64 declared fields, eight of them required, and parsed records. Median time with one extra key was 4.624 to 3.198 microseconds, with 16 it was 8.807 to 7.550, and with 128 it was 25.387 to 25.169. The valid closed control was 2.472 to 2.115 and the open control was 2.449 to 2.079. Each comparison used 3,000 warmups and 21 interleaved batches of 2,000 operations. All 14 CLI reports were byte-identical to 0.1.32, with diagnostic order independently checked.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.32
 
 Published on 2026-12-06. With already parsed records and contracts, local Release median validation time for 64 boolean fields was 3.789 to 3.486 microseconds against 0.1.31. The sparse eight-field result was 0.643 to 0.639 microseconds. Each measurement used 3,500 warmups and 23 interleaved batches of 3,000 validations. Output streams, exit codes, nullable and absent-field semantics, and migration option handling matched in 52 CLI cases.
