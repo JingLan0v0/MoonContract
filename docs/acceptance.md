@@ -1,5 +1,20 @@
 # Verification evidence
 
+## Mooncakes 0.1.44 publication on 2026-12-06
+
+The release source was `24f51d858cb0d3dc06775a7217c335c577d64d0a`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47632994151)
+passed on Windows and Ubuntu. All 48 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Wide, complete closed records already in preview order can be copied without rebuilding their maps. The Release comparison used 256 parsed records with 64 fields. Ordered previews were 2.144 to 1.858 ms and ordered long-key previews were 9.533 to 4.770 ms. Reverse-order and last-two-swapped controls were 2.941 to 2.984 and 2.085 to 2.311 ms. Small and nested open controls were 0.262 to 0.279 and 3.072 to 3.120 ms. Changed previews and diagnostics were 3.339 to 3.417 and 0.933 to 0.912 ms. Measurements used already parsed records and prepared plans, with 30 warmups and 21 alternating batches of 16 runs. All 18 reports matched 0.1.43, including mixed-length Unicode keys.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.44) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.44.zip)
+matched the publisher archive and registry SHA-256 `52927cdb71e31dd6dff7af8bce4d1ba15805c3657172a15bab47f0111200dcc6`.
+Registry publication timestamp: 2026-12-06T09:26:07.096431+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The archive README install command and documentation link both target this version.
+The installed consumer verified ordered, reversed and overallocated records, independent preview maps and untouched input values.
+
 ## Mooncakes 0.1.43 publication on 2026-12-06
 
 The release source was `f8bbabd29694a0f5c699f9b1f51aaee95cf8e27c`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47631352179)

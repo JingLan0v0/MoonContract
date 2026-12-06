@@ -1,3 +1,8 @@
+# MoonContract 0.1.44
+
+Published on 2026-12-06. Wide, complete closed records already in preview order can be copied without rebuilding their maps. The Release comparison used 256 parsed records with 64 fields. Ordered previews were 2.144 to 1.858 ms and ordered long-key previews were 9.533 to 4.770 ms. Reverse-order and last-two-swapped controls were 2.941 to 2.984 and 2.085 to 2.311 ms. Small and nested open controls were 0.262 to 0.279 and 3.072 to 3.120 ms. Changed previews and diagnostics were 3.339 to 3.417 and 0.933 to 0.912 ms. Measurements used already parsed records and prepared plans, with 30 warmups and 21 alternating batches of 16 runs. All 18 reports matched 0.1.43, including mixed-length Unicode keys.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.43
 
 Published on 2026-12-06. Enum declarations now detect repeated choices while walking the sorted options and reserve lookup space from the parsed field and option counts. The local Release comparison compiled schemas from already parsed JSON. The median for 64 fields with 32 choices each was 545.33 to 413.49 microseconds. The 64-field mixed and boolean controls were 43.33 to 39.93 and 30.68 to 28.50 microseconds. The two-field and small enum controls were 0.96 to 0.93 and 1.07 to 0.96 microseconds. Each used 1,000 warmups and 21 alternating batches of 500 compilations. All 37 CLI outputs matched 0.1.42, including 22 invalid schemas. A narrowed-enum witness was checked against both schemas.
