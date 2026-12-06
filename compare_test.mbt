@@ -57,3 +57,30 @@ test "editing one witness leaves the other required fields and records intact" {
     @contract.parse_json("{\"port\":1,\"safe\":false}"),
   )
 }
+
+///|
+test "field replacement still reports the retirement in a closed contract" {
+  let original =
+    #|{"fields":{"id":{"type":"int","min":1,"required":true},"retired":{"type":"bool"}}}
+  let extended =
+    #|{"fields":{"id":{"type":"int","min":1,"required":true},"retired":{"type":"bool"},"next":{"type":"bool"}}}
+  let replaced =
+    #|{"fields":{"id":{"type":"int","min":1,"required":true},"next":{"type":"bool","required":true}}}
+  let source = @contract.parse_contract(@contract.parse_json(original))
+  let added = @contract.parse_contract(@contract.parse_json(extended))
+  let target = @contract.parse_contract(@contract.parse_json(replaced))
+  assert_true(@contract.compare(source, added).is_empty())
+  let findings = @contract.compare(source, target)
+  assert_eq(findings.map(finding => finding.reason), [
+    "new_required", "removed_field",
+  ])
+  assert_eq(findings[0].witness, @contract.parse_json("{\"id\":1}"))
+  assert_eq(
+    findings[1].witness,
+    @contract.parse_json("{\"id\":1,\"retired\":false}"),
+  )
+  for finding in findings {
+    assert_true(@contract.validate(source, finding.witness).is_empty())
+    assert_false(@contract.validate(target, finding.witness).is_empty())
+  }
+}

@@ -27,7 +27,7 @@ priv struct Field {
 pub struct Contract {
   priv fields : Map[String, Field]
   priv ordered : Array[(String, Field)]
-  priv required_names : Array[String]
+  priv required_fields : Array[(String, Field)]
   priv open : Bool
 }
 
@@ -182,16 +182,11 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
     fields[name] = field
     (name, field)
   })
-  let required_names : Array[String] = []
-  for (name, field) in ordered {
-    if field.required {
-      required_names.push(name)
-    }
-  }
+  let required_fields = ordered.filter(entry => entry.1.required)
   {
     fields,
     ordered,
-    required_names,
+    required_fields,
     open: boolean_option(obj.get("open"), "open"),
   }
 }
@@ -228,7 +223,7 @@ fn validate_sparse_record(
   values : Map[String, Json],
 ) -> Array[Violation] {
   let violations : Array[Violation] = []
-  for name in contract.required_names {
+  for (name, _) in contract.required_fields {
     if !values.contains(name) {
       violations.push({ field: name, reason: "required", })
     }
@@ -258,7 +253,7 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   }
   // Visit the record and required fields when they are far fewer than the schema.
   if values.length() <=
-    contract.ordered.length() / 2 - contract.required_names.length() {
+    contract.ordered.length() / 2 - contract.required_fields.length() {
     return validate_sparse_record(contract, values)
   }
   let violations : Array[Violation] = []

@@ -81,10 +81,9 @@ fn difference(source_field : Field, target_field : Field) -> Json? {
 ///|
 fn required_record(source : Contract) -> Map[String, Json] {
   let record : Map[String, Json] = Map([])
-  for (name, field) in source.ordered {
-    if field.required {
-      record[name] = sample(field.domain)
-    }
+  // The parsed contract already keeps these in field order.
+  for (name, field) in source.required_fields {
+    record[name] = sample(field.domain)
   }
   record
 }
@@ -115,6 +114,7 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
     }
     witness(base, extra)
   }
+  let mut matched_source_fields = 0
   for (name, next) in target.ordered {
     let previous = source.fields.get(name)
     if next.required && !(previous is Some(field) && field.required) {
@@ -125,7 +125,8 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
       })
     }
     match previous {
-      Some(field) =>
+      Some(field) => {
+        matched_source_fields += 1
         if difference(field, next) is Some(value) {
           findings.push({
             field: name,
@@ -133,6 +134,7 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
             witness: make_witness(Some((name, value))),
           })
         }
+      }
       None if source.open => {
         let rejected = if next.nullable {
           Json::array([])
@@ -149,13 +151,16 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
     }
   }
   if !target.open {
-    for (name, field) in source.ordered {
-      if !target.fields.contains(name) {
-        findings.push({
-          field: name,
-          reason: "removed_field",
-          witness: make_witness(Some((name, sample(field.domain)))),
-        })
+    // The target walk already establishes whether every source field survived.
+    if matched_source_fields < source.ordered.length() {
+      for (name, field) in source.ordered {
+        if !target.fields.contains(name) {
+          findings.push({
+            field: name,
+            reason: "removed_field",
+            witness: make_witness(Some((name, sample(field.domain)))),
+          })
+        }
       }
     }
     if source.open {
