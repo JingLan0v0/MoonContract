@@ -308,8 +308,30 @@ export function verify({ check, file, fixture }) {
   const diagnosticDrop = check({ ...openDrop, report: 'diagnostics' }, 1);
   assert.equal(diagnosticDrop.records[0].details, null);
   assert.deepEqual(diagnosticDrop.records[3].details, normalized.records[3].details);
+  const openRename = fixture('rehearse-open-rename');
+  const promoted = file('rehearse-open-rename', 1);
+  const outside = [{ field: 'region', reason: 'value_outside_domain' }];
+  assert.deepEqual([promoted.passed, promoted.total], [2, 6]);
+  assert.deepEqual(promoted.records.map(row => [row.outcome, row.details]), [
+    ['ready', { id: 'api', region: 'cn' }],
+    ['ready', { id: 'jobs', region: 'edge' }],
+    ['target_rejected', outside],
+    ['rename_collision', 'region'],
+    ['source_rejected', [{ field: 'id', reason: 'value_outside_domain' }]],
+    ['target_rejected', outside],
+  ]);
+  const invalidRename = /rename must link distinct fields allowed by the source and declared by the target/;
+  assert.match(check({ ...openRename, source: { ...openRename.source, open: false } }, 2), invalidRename);
+  assert.match(check({ ...openRename, migration: { rename: { datacenter: 'unknown' } } }, 2), invalidRename);
+  assert.match(check({ ...openRename, migration: { rename: { datacenter: 'datacenter' } } }, 2), invalidRename);
+  assert.match(check({ ...openRename, migration: { rename: { datacenter: 'region', site: 'region' } } }, 2),
+    /duplicate rename destination/);
+  assert.match(check({ ...openRename, migration: { ...openRename.migration, drop: ['datacenter'] } }, 2),
+    /cannot drop and rename the same field/);
+  assert.match(check({ ...openRename, migration: { ...openRename.migration, remap: { datacenter: { cn: 'edge' } } } }, 2),
+    /remap must name a retained or renamed source field/);
   return {
-    fixtureFiles: 16, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
+    fixtureFiles: 17, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
     openRecordFindings: open.findings.length,
   };
 }

@@ -135,10 +135,11 @@ fn read_migration(
   for name in renames.keys() {
     guard renames[name] is String(dest) &&
       name != dest &&
-      source.fields.contains(name) &&
+      (source.open || source.fields.contains(name)) &&
       target.fields.contains(dest) else {
       raise ContractError(
-        "rename must link distinct declared source and target fields: " + name,
+        "rename must link distinct fields allowed by the source and declared by the target: " +
+        name,
       )
     }
     if destinations.contains(dest) {

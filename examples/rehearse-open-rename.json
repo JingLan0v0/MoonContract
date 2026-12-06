@@ -1,0 +1,64 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "open": true,
+    "fields": {
+      "id": {
+        "type": "string",
+        "required": true
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "id": {
+        "type": "string",
+        "required": true
+      },
+      "region": {
+        "type": "string",
+        "required": true,
+        "allowed": [
+          "cn",
+          "edge"
+        ]
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "datacenter": "region"
+    },
+    "defaults": {
+      "region": "edge"
+    }
+  },
+  "records": [
+    {
+      "id": "api",
+      "datacenter": "cn"
+    },
+    {
+      "id": "jobs"
+    },
+    {
+      "id": "backup",
+      "datacenter": "retired"
+    },
+    {
+      "id": "metrics",
+      "datacenter": "cn",
+      "region": "edge"
+    },
+    {
+      "id": 99,
+      "datacenter": "cn"
+    },
+    {
+      "id": "worker",
+      "datacenter": {
+        "name": "cn"
+      }
+    }
+  ]
+}
