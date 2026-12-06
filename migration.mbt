@@ -268,6 +268,7 @@ pub struct Rehearsal {
   priv default_names : Array[String]
   priv affected_names : Array[String]
   priv null_replacement_names : Array[String]
+  priv diagnostic_names : Array[String]
 }
 
 ///|
@@ -295,11 +296,26 @@ pub fn prepare_rehearsal(
       affected[name] = true
     }
   }
+  let diagnostic_names = if target.open {
+    let names : Map[String, Bool] = Map([])
+    for name in target.fields.keys() {
+      names[name] = true
+    }
+    for name in rules.renames.keys() {
+      names[name] = true
+    }
+    let ordered = names.keys().to_array()
+    ordered.sort()
+    ordered
+  } else {
+    []
+  }
   {
     source,
     target,
     rules,
     default_names,
+    diagnostic_names,
     affected_names: affected.keys().to_array(),
     null_replacement_names: rules.null_replacements.keys().to_array(),
   }
@@ -402,6 +418,7 @@ fn apply_batch(
     default_names,
     affected_names,
     null_replacement_names,
+    diagnostic_names,
   } = plan
   let {
     renames,
@@ -429,11 +446,16 @@ fn apply_batch(
       record
     } else {
       let changed : Map[String, Json] = Map([])
-      let original_names : Array[String] = []
-      for name in original.keys() {
-        original_names.push(name)
+      // An open target accepts unrelated fields, and diagnostics omit preview values.
+      let original_names = if !include_values &&
+        target.open &&
+        diagnostic_names.length() < original.length() {
+        diagnostic_names.filter(name => original.contains(name))
+      } else {
+        let names = original.keys().to_array()
+        names.sort()
+        names
       }
-      original_names.sort()
       for name in original_names {
         if drops.contains(name) {
           continue

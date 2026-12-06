@@ -423,6 +423,27 @@ export function verify({ check, file, fixture }) {
     ...sparseFull,
     records: sparseFull.records.map(row => row.outcome === 'ready' ? { ...row, details: null } : row),
   });
+  const extras = Object.fromEntries(
+    Array.from({ length: 24 }, (_, i) => ['extra' + i, { keep: [i] }]),
+  );
+  const wideDiagnostics = {
+    ...sparseDiagnostics,
+    records: sparseDiagnostics.records.map(record => ({ ...record, ...extras })),
+  };
+  assert.deepEqual(check(wideDiagnostics, 1), sparseReport);
+  const widePreview = check({ ...wideDiagnostics, report: 'full' }, 1);
+  assert.deepEqual(widePreview.records[1].details, { ...extras, ttlSeconds: 30, region: 'us' });
+  assert.deepEqual(widePreview.records.slice(6), sparseFull.records.slice(6));
+  const renameExtra = check({
+    ...sparseDiagnostics, migration: { rename: { legacy_region: 'region' } },
+    records: [{ ...extras, ttlSeconds: 30, legacy_region: 'eu' }],
+  });
+  assert.deepEqual(renameExtra.records[0], { index: 0, outcome: 'ready', details: null });
+  const renameCollision = check({
+    ...sparseDiagnostics, migration: { rename: { legacy_region: 'region' } },
+    records: [{ ...extras, ttlSeconds: 30, legacy_region: 'eu', region: 'us' }],
+  }, 1);
+  assert.deepEqual(renameCollision.records[0], { index: 0, outcome: 'rename_collision', details: 'region' });
   const scaledInPlace = check({
     mode: 'rehearse', report: 'diagnostics',
     source: { fields: { ttlSeconds: { type: 'int' } } },
