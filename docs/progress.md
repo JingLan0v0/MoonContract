@@ -1,3 +1,8 @@
+# MoonContract 0.1.18
+
+Published on 2026-12-06. Eighteen CLI fixtures passed. In the dual-write example, the existing rules on 0.1.17 migrated two of six records. With explicit equal-value merging in 0.1.18, three migrated. The extra success had two valid values that matched after converting milliseconds to seconds. Conflicting, invalid and inexact values were still blocked. The opted-in rehearsal diagnosed an inexact division explicitly.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.17
 
 Published on 2026-12-06. The isolated regression failed on 0.1.16 when editing a successful rehearsal report mutated the original JSON input and linked previews. In 0.1.17 successful full previews own their nested objects and arrays. Mutating one preview leaves the original input and another preview independent. The CLI report remained byte-identical for a nested JSON input, including the original number spelling.

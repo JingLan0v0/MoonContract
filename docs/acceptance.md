@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.18 publication on 2026-12-06
+
+The release source was `b78efc4f770370e6bb37c8ca4ffe1daf110b1199`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47605233659)
+passed on Windows and Ubuntu. All 45 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Eighteen CLI fixtures passed. In the dual-write example, the existing rules on 0.1.17 migrated two of six records. With explicit equal-value merging in 0.1.18, three migrated. The extra success had two valid values that matched after converting milliseconds to seconds. Conflicting, invalid and inexact values were still blocked. The opted-in rehearsal diagnosed an inexact division explicitly.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.18) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.18.zip)
+matched the publisher archive and registry SHA-256 `5fd91c7d3061e7e3e39e833e7f714278c0f2157db474544bb7bce7fa549498cb`.
+Registry publication timestamp: 2026-12-06T03:51:04.106037+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer verified both equal-value merging and rejection of a differing value.
+
 ## Mooncakes 0.1.17 publication on 2026-12-06
 
 The release source was `d7768faf882fa3fde158c07f9fce393f241bab61`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47604448889)
