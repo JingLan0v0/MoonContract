@@ -122,29 +122,44 @@ fn enum_values(value : Json?) -> EnumValues? raise ContractError {
 ///|
 fn decode_field(value : Json) -> Field raise ContractError {
   let obj = object(value, "field")
-  let domain = match obj.get("type") {
-    Some(String("int")) => {
-      keys(obj, ["type", "required", "nullable", "min", "max"])
-      let low = integer_bound(obj.get("min"), -1000000)
-      let high = integer_bound(obj.get("max"), 1000000)
+  let kind = match obj.get("type") {
+    Some(String(kind)) if kind == "int" || kind == "string" || kind == "bool" =>
+      kind
+    _ => raise ContractError("unknown field type")
+  }
+  let mut minimum : Json? = None
+  let mut maximum : Json? = None
+  let mut allowed : Json? = None
+  let mut required : Json? = None
+  let mut nullable : Json? = None
+  // Keep raw values until every key has been checked, so unknown keys are
+  // still reported before invalid values on recognized properties.
+  for key, raw in obj {
+    match key {
+      "type" => ()
+      "required" => required = Some(raw)
+      "nullable" => nullable = Some(raw)
+      "min" if kind == "int" => minimum = Some(raw)
+      "max" if kind == "int" => maximum = Some(raw)
+      "allowed" if kind == "string" => allowed = Some(raw)
+      _ => raise ContractError("unknown key " + key)
+    }
+  }
+  let domain = match kind {
+    "int" => {
+      let low = integer_bound(minimum, -1000000)
+      let high = integer_bound(maximum, 1000000)
       if low > high {
         raise ContractError("minimum exceeds maximum")
       }
       Integer(low, high)
     }
-    Some(String("string")) => {
-      keys(obj, ["type", "required", "nullable", "allowed"])
-      Text(enum_values(obj.get("allowed")))
-    }
-    Some(String("bool")) => {
-      keys(obj, ["type", "required", "nullable"])
-      Flag
-    }
-    _ => raise ContractError("unknown field type")
+    "string" => Text(enum_values(allowed))
+    _ => Flag
   }
   {
-    required: boolean_option(obj.get("required"), "required"),
-    nullable: boolean_option(obj.get("nullable"), "nullable"),
+    required: boolean_option(required, "required"),
+    nullable: boolean_option(nullable, "nullable"),
     domain,
   }
 }

@@ -102,3 +102,30 @@ test "integer validation preserves both numeric bounds and original spelling" {
     assert_eq(@contract.validate(schema, record).is_empty(), accepted)
   }
 }
+
+///|
+test "contract decoding retains diagnostic precedence" {
+  let bad_name =
+    #|{"fields":{"a":13,"":{"type":"bool"}},"open":1}
+  let bad_order =
+    #|{"fields":{"aa":13,"z":{"type":"int","max":0,"min":1}},"open":1}
+  let bad_key =
+    #|{"fields":{"n":{"type":"int","min":0.5,"before":true,"after":false}}}
+  let bad_option =
+    #|{"fields":{"n":{"type":"bool","nullable":1,"required":0}},"open":1}
+  for
+    (raw, expected) in [
+      (bad_name, "field names must contain 1..64 UTF-16 units"),
+      (bad_order, "z: minimum exceeds maximum"),
+      (bad_key, "n: unknown key before"),
+      (bad_option, "n: required must be boolean"),
+    ] {
+    let message = try {
+      let _ = @contract.parse_contract(@contract.parse_json(raw))
+      ""
+    } catch {
+      @contract.ContractError(message) => message
+    }
+    assert_eq(message, expected)
+  }
+}
