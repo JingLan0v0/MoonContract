@@ -1,3 +1,8 @@
+# MoonContract 0.1.27
+
+Published on 2026-12-06. For a local full preview of 256 records all requiring a unit conversion and carrying 96 scalar extras plus a nested extra, Release execution median fell from 14.22 ms to 11.19 ms across 15 interleaved batches of eight runs. JSON parsing, serialization and Node startup were excluded. Full previews, successful diagnostics and rejected reports matched 0.1.26 byte for byte.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.26
 
 Published on 2026-12-06. On a local full preview batch of 256 wide records, with 16 needing migration, Release execution median fell from 14.13 ms to 10.31 ms across 15 interleaved batches of eight runs, excluding JSON parsing, serialization and Node startup. Full previews and both successful and failing diagnostics were byte-identical to 0.1.25.
