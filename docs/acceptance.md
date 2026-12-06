@@ -1,5 +1,20 @@
 # Verification evidence
 
+## Mooncakes 0.1.40 publication on 2026-12-06
+
+The release source was `9c22611ed6f97a72852417dbad4376ffff76e255`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47624878083)
+passed on Windows and Ubuntu. All 48 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+The Release comparison reused prepared plans and parsed data for 256 records. Closed-source records held 64 declared fields, and the open-source nested case added a 96-key object with a small nested array. Full unchanged preview median was 2.959 to 2.860 ms, full flat migration median was 3.557 to 3.563 ms, and full preview with wide nested objects was 10.209 to 9.533 ms. The small nested control was 7.660 to 7.797 ms and the diagnostic control was 3.342 to 3.437 ms. Each used 40 warmups and 25 interleaved batches of 20 runs. All fourteen reports matched 0.1.39.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.40) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.40.zip)
+matched the publisher archive and registry SHA-256 `0969cfb782e397a360fcd742ec3b209c7a33bbcfd1018fe360da42c88e5de68d`.
+Registry publication timestamp: 2026-12-06T07:52:11.202516+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The archive README install command and documentation link both target this version.
+The installed consumer verified flat migration, nested object and array ownership, independent preview rows, key order inside objects, and preserved decimal spelling.
+
 ## Mooncakes 0.1.39 publication on 2026-12-06
 
 The release source was `3e6f16aa0ff2715c7cead2c14166342dd923afce`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47623727972)
