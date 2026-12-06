@@ -1,3 +1,8 @@
+# MoonContract 0.1.32
+
+Published on 2026-12-06. With already parsed records and contracts, local Release median validation time for 64 boolean fields was 3.789 to 3.486 microseconds against 0.1.31. The sparse eight-field result was 0.643 to 0.639 microseconds. Each measurement used 3,500 warmups and 23 interleaved batches of 3,000 validations. Output streams, exit codes, nullable and absent-field semantics, and migration option handling matched in 52 CLI cases.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.31
 
 Published on 2026-12-06. In a local Release comparison of 256 records with 384 scalar samples each, median full-preview time changed from 2.333 to 1.423 ms. The timed operation reused parsed input and prepared rules, after 24 warmups and across 21 interleaved batches of 16 runs. Full previews, diagnostics and rejected reports were byte-identical to 0.1.30, including all 256 preserved decimal spellings.
