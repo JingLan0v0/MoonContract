@@ -384,69 +384,82 @@ fn apply_batch(
     remaps,
     numbers,
   } = rules
+  let validation_only = !include_values &&
+    renames.is_empty() &&
+    defaults.is_empty() &&
+    null_replacements.is_empty() &&
+    drops.is_empty() &&
+    remaps.is_empty() &&
+    numbers.is_empty()
   let mut passed = 0
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
     if !source_issues.is_empty() {
       return check_entry("source_rejected", i, migration_issues(source_issues))
     }
-    guard record is Object(original) else {
-      abort("validated record must be an object")
-    }
-    let changed : Map[String, Json] = Map([])
-    let original_names : Array[String] = []
-    for name in original.keys() {
-      original_names.push(name)
-    }
-    original_names.sort()
-    for name in original_names {
-      if drops.contains(name) {
-        continue
+    // With no rules and no preview values to return, validation can use the input.
+    let updated = if validation_only {
+      record
+    } else {
+      guard record is Object(original) else {
+        abort("validated record must be an object")
       }
-      let to = renames.get(name).unwrap_or(name)
-      let previous = changed.get(to)
-      if previous is Some(_) && !merge_equal_renames {
-        return check_entry("rename_collision", i, Json::string(to))
+      let changed : Map[String, Json] = Map([])
+      let original_names : Array[String] = []
+      for name in original.keys() {
+        original_names.push(name)
       }
-      let value = original[name]
-      let migrated = if value is Null &&
-        null_replacements.get(to) is Some(replacement) {
-        replacement
-      } else if numbers.get(name) is Some(conversion) &&
-        integer_value(value) is Some(n) {
-        match conversion {
-          // Each operand is bounded by 1,000,000, so the Double product is exact.
-          Multiply(factor) => Json::number(n.to_double() * factor.to_double())
-          Divide(divisor) => {
-            if n % divisor != 0 {
-              return check_entry("inexact_division", i, Json::string(to))
-            }
-            Json::number((n / divisor).to_double())
-          }
+      original_names.sort()
+      for name in original_names {
+        if drops.contains(name) {
+          continue
         }
-      } else {
-        match (value, remaps.get(name)) {
-          (String(label), Some(choices)) => choices.get(label).unwrap_or(value)
-          _ => value
-        }
-      }
-      if previous is Some(existing) {
-        let field = target.fields[to]
-        if !accepts_value(field, existing) ||
-          !accepts_value(field, migrated) ||
-          existing != migrated {
+        let to = renames.get(name).unwrap_or(name)
+        let previous = changed.get(to)
+        if previous is Some(_) && !merge_equal_renames {
           return check_entry("rename_collision", i, Json::string(to))
         }
-      } else {
-        changed[to] = migrated
+        let value = original[name]
+        let migrated = if value is Null &&
+          null_replacements.get(to) is Some(replacement) {
+          replacement
+        } else if numbers.get(name) is Some(conversion) &&
+          integer_value(value) is Some(n) {
+          match conversion {
+            // Each operand is bounded by 1,000,000, so the Double product is exact.
+            Multiply(factor) => Json::number(n.to_double() * factor.to_double())
+            Divide(divisor) => {
+              if n % divisor != 0 {
+                return check_entry("inexact_division", i, Json::string(to))
+              }
+              Json::number((n / divisor).to_double())
+            }
+          }
+        } else {
+          match (value, remaps.get(name)) {
+            (String(label), Some(choices)) =>
+              choices.get(label).unwrap_or(value)
+            _ => value
+          }
+        }
+        if previous is Some(existing) {
+          let field = target.fields[to]
+          if !accepts_value(field, existing) ||
+            !accepts_value(field, migrated) ||
+            existing != migrated {
+            return check_entry("rename_collision", i, Json::string(to))
+          }
+        } else {
+          changed[to] = migrated
+        }
       }
-    }
-    for name in default_names {
-      if !changed.contains(name) {
-        changed[name] = defaults[name]
+      for name in default_names {
+        if !changed.contains(name) {
+          changed[name] = defaults[name]
+        }
       }
+      Json::object(changed)
     }
-    let updated = Json::object(changed)
     let target_issues = validate(target, updated)
     if !target_issues.is_empty() {
       return check_entry("target_rejected", i, migration_issues(target_issues))

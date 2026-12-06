@@ -389,8 +389,25 @@ export function verify({ check, file, fixture }) {
     ...aliases.migration, rename: { ttl_s: 'ttlSeconds', ttl_ms: 'ttlSeconds' },
   } }, 1);
   assert.deepEqual(reversed, aliased);
+  const validationOnly = fixture('rehearse-validation-only');
+  const checkedOnly = file('rehearse-validation-only', 1);
+  assert.deepEqual([checkedOnly.passed, checkedOnly.total], [1, 5]);
+  assert.deepEqual(checkedOnly.records.map(row => [row.outcome, row.details]), [
+    ['ready', null],
+    ['target_rejected', [{ field: 'id', reason: 'value_outside_domain' }]],
+    ['target_rejected', [{ field: 'legacy', reason: 'unknown_field' }]],
+    ['source_rejected', [{ field: 'id', reason: 'value_outside_domain' }]],
+    ['source_rejected', [{ field: 'id', reason: 'required' }]],
+  ]);
+  const normalPreview = check({ ...validationOnly, report: 'full' }, 1);
+  assert.deepEqual(normalPreview.records[0].details, { id: 2 });
+  assert.deepEqual(normalPreview.records.slice(1), checkedOnly.records.slice(1));
+  const activeRules = check({
+    ...validationOnly, migration: { drop: ['legacy'] }, records: [validationOnly.records[2]],
+  });
+  assert.deepEqual(activeRules.records[0], { index: 0, outcome: 'ready', details: null });
   return {
-    fixtureFiles: 19, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
+    fixtureFiles: 20, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
     openRecordFindings: open.findings.length,
   };
 }
