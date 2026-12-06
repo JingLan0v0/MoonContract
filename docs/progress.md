@@ -1,3 +1,8 @@
+# MoonContract 0.1.37
+
+Published on 2026-12-06. With prepared rules and parsed records, a local Release comparison used 256 closed records of 64 fields. The changing full preview median was 7.444 to 3.844 ms, the full preview with no rules was 6.952 to 3.404 ms, and closed-target diagnostics were 8.101 to 3.931 ms. Open-target projected diagnostics were 1.080 to 1.099 ms. Comparisons used 30 warmups and 21 interleaved batches of 14 runs. All 11 CLI reports matched 0.1.36, including Unicode field order, partial records, same-size open records with extras, closed record rejection, and the first collision.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.36
 
 Published on 2026-12-06. A local Release comparison reused parsed records and prepared plans for a batch of 256 records with 32 integer unit conversions per record. Full preview median changed from 2.688 to 2.665 ms and diagnostics from 2.700 to 2.663 ms. Each comparison used 30 warmups and 21 interleaved batches of 14 runs. Full and diagnostic reports matched 0.1.35 byte for byte, including negative values, negative zero, null pass-through and replacement, missing fields, inexact division, target range violations and rejected source spellings.
