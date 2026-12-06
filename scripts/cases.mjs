@@ -23,6 +23,34 @@ export function verify({ check, file, fixture }) {
   }]);
   assert.equal(check({ mode: 'validate', contract: uncommon, record: difference.findings[0].witness }).valid, true);
   assert.equal(check({ mode: 'validate', contract: manyChoices, record: difference.findings[0].witness }, 1).valid, false);
+  const integer = (min, max) => ({ type: 'int', min, max });
+  const text = { type: 'string' };
+  const flag = { type: 'bool' };
+  const mixedDomains = [
+    ['above', integer(4, 7), integer(0, 3), 4],
+    ['below', integer(-9, -7), integer(-5, -1), -9],
+    ['both_ends', integer(-8, 8), integer(-4, 4), -8],
+    ['upper_end', integer(-4, 8), integer(-4, 4), 8],
+    ['equal', integer(-3, -3), integer(-3, -3)],
+    ['flag', flag, flag],
+    ['enum_wider', { ...text, allowed: ['eu'] }, text],
+    ['free_text', text, text],
+    ['missing_empty', text, { ...text, allowed: ['x'] }, ''],
+    ['missing_run', text, { ...text, allowed: ['', 'x', 'xx'] }, 'xxx'],
+    ['null_first', { ...flag, nullable: true }, integer(0, 9), null],
+    ['type_change', flag, { ...text, nullable: true }, false],
+  ];
+  const mixedSource = { fields: Object.fromEntries(mixedDomains.map(([name, old]) => [name, old])) };
+  const mixedTarget = { fields: Object.fromEntries(mixedDomains.map(([name, , next]) => [name, next])) };
+  const mixed = check({ mode: 'compare', source: mixedSource, target: mixedTarget }, 1);
+  assert.equal(mixed.findings.length, mixedDomains.filter(row => row.length === 4).length);
+  assert.deepEqual(Object.fromEntries(mixed.findings.map(({ field, reason, witness }) => [field, [reason, witness]])),
+    Object.fromEntries(mixedDomains.filter(row => row.length === 4)
+      .map(([field, , , value]) => [field, ['narrowed_domain', { [field]: value }]])));
+  for (const { witness } of mixed.findings) {
+    assert.equal(check({ mode: 'validate', contract: mixedSource, record: witness }).valid, true);
+    assert.equal(check({ mode: 'validate', contract: mixedTarget, record: witness }, 1).valid, false);
+  }
   const rolling = file('rolling-upgrade', 1);
   assert.equal(rolling.source_to_target.compatible, true);
   assert.equal(rolling.target_to_source.compatible, false);

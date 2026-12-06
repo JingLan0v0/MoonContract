@@ -34,44 +34,47 @@ fn difference(source_field : Field, target_field : Field) -> Json? {
   if source_field.nullable && !target_field.nullable {
     return Some(Json::null())
   }
-  let source = source_field.domain
-  let target = target_field.domain
-  if source is Text(Some(old)) && target is Text(Some(new)) {
-    let values = old.sorted
-    let allowed = new.sorted
-    // Use the target's existing index when scanning its choices costs more.
-    if values.length() * 4 <= allowed.length() {
-      for value in values {
-        if !new.members.contains(value) {
-          return Some(Json::string(value))
-        }
+  match (source_field.domain, target_field.domain) {
+    (Integer(low, high), Integer(target_low, target_high)) =>
+      if low < target_low || low > target_high {
+        Some(number(low))
+      } else if high > target_high {
+        Some(number(high))
+      } else {
+        None
       }
-      return None
-    }
-    // The parser sorts both lists. Advance the target cursor only once per value.
-    let mut j = 0
-    for value in values {
-      while j < allowed.length() && allowed[j] != value {
-        if allowed[j] > value {
+    (Flag, Flag) | (Text(_), Text(None)) => None
+    (Text(None), Text(Some(allowed))) => Some(outside_enum(allowed))
+    (Text(Some(old)), Text(Some(new))) => {
+      let values = old.sorted
+      let allowed = new.sorted
+      // Use the target's existing index when scanning its choices costs more.
+      if values.length() * 4 <= allowed.length() {
+        for value in values {
+          if !new.members.contains(value) {
+            return Some(Json::string(value))
+          }
+        }
+        return None
+      }
+      // The parser sorts both lists. Advance the target cursor only once per value.
+      let mut j = 0
+      for value in values {
+        while j < allowed.length() && allowed[j] != value {
+          if allowed[j] > value {
+            return Some(Json::string(value))
+          }
+          j += 1
+        }
+        if j == allowed.length() {
           return Some(Json::string(value))
         }
         j += 1
       }
-      if j == allowed.length() {
-        return Some(Json::string(value))
-      }
-      j += 1
+      None
     }
-    return None
-  }
-  let first = sample(source)
-  if !accepts(target, first) {
-    return Some(first)
-  }
-  match (source, target) {
-    (Integer(_, high), Integer(_, limit)) if high > limit => Some(number(high))
-    (Text(None), Text(Some(allowed))) => Some(outside_enum(allowed))
-    _ => None
+    // The supported non-null types have disjoint value domains.
+    (source, _) => Some(sample(source))
   }
 }
 
