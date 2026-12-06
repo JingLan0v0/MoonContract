@@ -523,31 +523,29 @@ fn apply_batch(
             return check_entry("rename_collision", i, Json::string(to))
           }
           let value = original[name]
-          let migrated = if value is Null &&
-            null_replacements.get(to) is Some(replacement) {
-            replacement
-          } else if numbers.get(name) is Some(conversion) &&
-            value is Number(raw, ..) {
-            // Numeric rules only reference declared integer fields. The
-            // source validation above already checked this value and spelling.
-            let n = raw.to_int()
-            match conversion {
-              // Each operand is bounded by 1,000,000, so the Double product is exact.
-              Multiply(factor) =>
-                Json::number(n.to_double() * factor.to_double())
-              Divide(divisor) => {
-                if n % divisor != 0 {
-                  return check_entry("inexact_division", i, Json::string(to))
+          let migrated = match value {
+            Null => null_replacements.get(to).unwrap_or(value)
+            Number(raw, ..) =>
+              match numbers.get(name) {
+                // Conversion rules only reference validated integer fields.
+                // Bounded operands make the product exact as a Double.
+                Some(Multiply(factor)) =>
+                  Json::number(raw.to_int().to_double() * factor.to_double())
+                Some(Divide(divisor)) => {
+                  let n = raw.to_int()
+                  if n % divisor != 0 {
+                    return check_entry("inexact_division", i, Json::string(to))
+                  }
+                  Json::number((n / divisor).to_double())
                 }
-                Json::number((n / divisor).to_double())
+                None => value
               }
-            }
-          } else {
-            match (value, remaps.get(name)) {
-              (String(label), Some(choices)) =>
-                choices.get(label).unwrap_or(value)
-              _ => value
-            }
+            String(label) =>
+              match remaps.get(name) {
+                Some(choices) => choices.get(label).unwrap_or(value)
+                None => value
+              }
+            _ => value
           }
           if previous is Some(existing) {
             let field = target.fields[to]
