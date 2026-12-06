@@ -451,6 +451,31 @@ export function verify({ check, file, fixture }) {
     migration: { divide: { ttlSeconds: 1000 } }, records: [{ ttlSeconds: 7000 }],
   });
   assert.equal(scaledInPlace.ready, true);
+  const optionalFields = Object.fromEntries(
+    Array.from({ length: 60 }, (_, i) => ['optional_' + i, { type: 'int' }]),
+  );
+  const wideFields = {
+    ...optionalFields,
+    accepted_null: { type: 'string', required: true, nullable: true },
+    needed: { type: 'int', required: true },
+    optional_flag: { type: 'bool' },
+    port: { type: 'int', min: 1, max: 9 },
+  };
+  const sparseBad = { zz_extra: 0, port: 99, optional_flag: 'bad', accepted_null: null, aa_extra: 1 };
+  const sparseErrors = [
+    { field: 'port', reason: 'value_outside_domain' },
+    { field: 'needed', reason: 'required' },
+    { field: 'optional_flag', reason: 'value_outside_domain' },
+    { field: 'aa_extra', reason: 'unknown_field' },
+    { field: 'zz_extra', reason: 'unknown_field' },
+  ];
+  const wideContract = { fields: wideFields };
+  const checkWide = (contract, record, status) => check({ mode: 'validate', contract, record }, status);
+  assert.deepEqual(checkWide(wideContract, sparseBad, 1).violations, sparseErrors);
+  const ordinaryRecord = { ...Object.fromEntries(Object.keys(optionalFields).map(key => [key, 0])), ...sparseBad };
+  assert.deepEqual(checkWide(wideContract, ordinaryRecord, 1).violations, sparseErrors);
+  assert.deepEqual(checkWide({ ...wideContract, open: true }, sparseBad, 1).violations, sparseErrors.slice(0, 3));
+  assert.equal(checkWide(wideContract, { needed: 3, accepted_null: null }, 0).valid, true);
   return {
     fixtureFiles: 21, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
     openRecordFindings: open.findings.length,

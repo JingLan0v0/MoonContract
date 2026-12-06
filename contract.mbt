@@ -27,6 +27,7 @@ priv struct Field {
 pub struct Contract {
   priv fields : Map[String, Field]
   priv ordered : Array[(String, Field)]
+  priv required_names : Array[String]
   priv open : Bool
 }
 
@@ -181,7 +182,18 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
     fields[name] = field
     (name, field)
   })
-  { fields, ordered, open: boolean_option(obj.get("open"), "open"), }
+  let required_names : Array[String] = []
+  for (name, field) in ordered {
+    if field.required {
+      required_names.push(name)
+    }
+  }
+  {
+    fields,
+    ordered,
+    required_names,
+    open: boolean_option(obj.get("open"), "open"),
+  }
 }
 
 ///|
@@ -211,9 +223,43 @@ pub(all) struct Violation {
 }
 
 ///|
+fn validate_sparse_record(
+  contract : Contract,
+  values : Map[String, Json],
+) -> Array[Violation] {
+  let violations : Array[Violation] = []
+  for name in contract.required_names {
+    if !values.contains(name) {
+      violations.push({ field: name, reason: "required", })
+    }
+  }
+  let extra : Array[String] = []
+  for name, value in values {
+    match contract.fields.get(name) {
+      Some(field) if !accepts_value(field, value) =>
+        violations.push({ field: name, reason: "value_outside_domain", })
+      None if !contract.open => extra.push(name)
+      _ => ()
+    }
+  }
+  // Match the public order of the schema walk, then append unknown fields.
+  violations.sort_by_key(violation => violation.field)
+  extra.sort()
+  for name in extra {
+    violations.push({ field: name, reason: "unknown_field", })
+  }
+  violations
+}
+
+///|
 pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   guard record is Object(values) else {
     return [{ field: "", reason: "record_must_be_object", }]
+  }
+  // Visit the record and required fields when they are far fewer than the schema.
+  if values.length() <=
+    contract.ordered.length() / 2 - contract.required_names.length() {
+    return validate_sparse_record(contract, values)
   }
   let violations : Array[Violation] = []
   let mut known = 0
