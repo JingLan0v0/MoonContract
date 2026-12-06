@@ -309,7 +309,19 @@ pub fn prepare_rehearsal(
       }
     }
   }
-  let diagnostic_names = if target.open {
+  let complete_source_names = if source.open {
+    None
+  } else {
+    Some(source.ordered.map(entry => entry.0))
+  }
+  let diagnostic_names = if !target.open {
+    []
+  } else if complete_source_names is Some(names) {
+    // A validated closed source record can only contain these declarations.
+    names.filter(name => {
+      target.fields.contains(name) || rules.renames.contains(name)
+    })
+  } else {
     let names : Map[String, Bool] = Map([])
     for name in target.fields.keys() {
       names[name] = true
@@ -320,13 +332,6 @@ pub fn prepare_rehearsal(
     let ordered = names.keys().to_array()
     ordered.sort()
     ordered
-  } else {
-    []
-  }
-  let complete_source_names = if source.open {
-    None
-  } else {
-    Some(source.ordered.map(entry => entry.0))
   }
   {
     source,
@@ -481,14 +486,20 @@ fn apply_batch(
       record
     } else {
       let changed : Map[String, Json] = Map([])
+      // A validated closed record with this count has every declared field.
+      let complete_order = complete_source_names.filter(names => {
+        names.length() == original.length()
+      })
       // An open target accepts unrelated fields, and diagnostics omit preview values.
       let original_names = if !include_values &&
         target.open &&
         diagnostic_names.length() < original.length() {
-        diagnostic_names.filter(name => original.contains(name))
-      } else if complete_source_names is Some(names) &&
-        names.length() == original.length() {
-        // A validated closed record with this count has every declared field.
+        if complete_order is Some(_) {
+          diagnostic_names
+        } else {
+          diagnostic_names.filter(name => original.contains(name))
+        }
+      } else if complete_order is Some(names) {
         names
       } else {
         let names = original.keys().to_array()

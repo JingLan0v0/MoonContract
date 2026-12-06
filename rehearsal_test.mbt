@@ -145,3 +145,28 @@ test "complete closed records reuse names in the same report order" {
   assert_eq(partial["details"].stringify(), "{\"b\":2,\"aa\":6,\"漢字\":8}")
   assert_eq(rejected["outcome"], Json::string("source_rejected"))
 }
+
+///|
+test "closed-source projection preserves open-target failures" {
+  let source =
+    #|{"fields":{"a":{"type":"int"},"b":{"type":"int"},"ms":{"type":"int"},"keep":{"type":"bool"},"padding":{"type":"bool"}}}
+  let target =
+    #|{"open":true,"fields":{"zone":{"type":"int"},"secs":{"type":"int","max":4},"on":{"type":"bool","required":true},"absent":{"type":"int","required":true},"future1":{"type":"int"},"future2":{"type":"int"},"future3":{"type":"int"}}}
+  let migration =
+    #|{"rename":{"a":"zone","b":"zone","ms":"secs"},"merge_equal_renames":true,"divide":{"ms":100},"defaults":{"on":true}}
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(@contract.parse_json(source)),
+    @contract.parse_contract(@contract.parse_json(target)),
+    @contract.parse_json(migration),
+  )
+  let records = [
+    "{\"a\":1,\"b\":2,\"ms\":400,\"keep\":true,\"padding\":false}", "{\"a\":1,\"b\":1,\"ms\":199,\"keep\":true,\"padding\":false}",
+    "{\"a\":1,\"b\":1,\"ms\":500,\"keep\":true,\"padding\":false}", "{\"a\":1,\"b\":1,\"ms\":400}",
+  ].map(raw => try! @contract.parse_json(raw))
+  let (report, ready) = plan.run(records, diagnostics=true)
+  assert_false(ready)
+  assert_eq(plan.run(records), (report, ready))
+  let expected =
+    #|{"ready":false,"passed":0,"total":4,"records":[{"index":0,"outcome":"rename_collision","details":"zone"},{"index":1,"outcome":"inexact_division","details":"secs"},{"index":2,"outcome":"target_rejected","details":[{"field":"secs","reason":"value_outside_domain"},{"field":"absent","reason":"required"}]},{"index":3,"outcome":"target_rejected","details":[{"field":"absent","reason":"required"}]}]}
+  assert_eq(report, @contract.parse_json(expected))
+}
