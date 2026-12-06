@@ -1,5 +1,20 @@
 # Verification evidence
 
+## Mooncakes 0.1.35 publication on 2026-12-06
+
+The release source was `881e8e9ec4a55341004a888edf319b93628336bc`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47620370140)
+passed on Windows and Ubuntu. All 48 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+A local Release comparison measured contract compilation from already parsed JSON. Median time for 64 mixed fields was 51.602 to 45.569 microseconds, for 64 boolean fields it was 35.608 to 32.345, and the two-field control was 1.217 to 0.982. Each comparison used 1,000 warmups and 21 interleaved batches of 500 operations. All 20 CLI cases matched 0.1.34 byte for byte, including 14 malformed contracts that checked diagnostic precedence.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.35) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.35.zip)
+matched the publisher archive and registry SHA-256 `847abd63bf42bafb1c6f85fa30d06012971c59973fb481c2d565aafb349a931d`.
+Registry publication timestamp: 2026-12-06T06:57:27.182677+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The archive README install command and documentation link both target this version.
+The installed consumer verified a mixed-field contract and that unknown properties retain precedence over invalid values.
+
 ## Mooncakes 0.1.34 publication on 2026-12-06
 
 The release source was `fa41eb8978d707d6873f202654d96a31d3fa215c`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47619478707)

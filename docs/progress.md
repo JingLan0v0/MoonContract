@@ -1,3 +1,8 @@
+# MoonContract 0.1.35
+
+Published on 2026-12-06. A local Release comparison measured contract compilation from already parsed JSON. Median time for 64 mixed fields was 51.602 to 45.569 microseconds, for 64 boolean fields it was 35.608 to 32.345, and the two-field control was 1.217 to 0.982. Each comparison used 1,000 warmups and 21 interleaved batches of 500 operations. All 20 CLI cases matched 0.1.34 byte for byte, including 14 malformed contracts that checked diagnostic precedence.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.34
 
 Published on 2026-12-06. A local Release comparison used an already parsed 64-integer-field contract and parsed records. Median validation for out-of-range records was 3.010 to 1.966 microseconds, and for valid records it was 2.378 to 2.818. Each comparison used 3,000 warmups and 21 interleaved batches of 2,000 operations. In five independent repeats with version order alternated, the median of valid-record medians was 2.583 to 2.385 microseconds, and the out-of-range median was 2.859 to 2.000 microseconds. All 37 CLI cases matched 0.1.33, including range endpoints, negative zero, fractional and exponent spellings, rounded and underflowing numbers, and migration factors.
