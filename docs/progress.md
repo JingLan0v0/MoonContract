@@ -1,3 +1,8 @@
+# MoonContract 0.1.16
+
+Published on 2026-12-06. Seventeen CLI fixtures passed. Version 0.1.15 rejected a rename from an unmodeled field in an open source contract. Version 0.1.16 rehearsed the same six records, migrated two, and reported a colliding target name, invalid source data and target type or enum violations.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.15
 
 Published on 2026-12-06. Sixteen CLI fixtures passed. Version 0.1.14 rejected retiring an undeclared field when the source contract was open. With the same manifest, 0.1.15 retired only the named field and migrated three of five records. An unrelated extra field and an invalid source ID remained visible as violations.
