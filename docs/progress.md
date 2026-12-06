@@ -1,3 +1,8 @@
+# MoonContract 0.1.42
+
+Published on 2026-12-06. The prepared rehearsal retains the target checks that still matter for records accepted by the source when no migration rule changes the row. Changed rows and closed targets that might reject old keys use the full validation. The local Release comparison used 256 records with 64 fields and two tightened declarations. Median full preview was 2.632 to 1.979 ms and diagnostics was 1.493 to 0.870 ms. Open-target diagnostics was 1.425 to 0.807 ms, sparse diagnostics 0.255 to 0.173 ms, and the changed-record preview control was 3.100 to 3.111 ms. With plan preparation included, the wide full preview was 2.701 to 2.029 ms and the two-field control was 3.162 to 3.544 microseconds. Each used 40 warmups and 25 interleaved batches. All 44 reports matched 0.1.41, including 12 generated schema pairs tested in both output modes.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.41
 
 Published on 2026-12-06. The local Release comparison reused prepared rules and parsed data. The main case had 256 records with 64 declared fields and updated values in place. The migration map reserves capacity from the actual projected key count and skips conflict lookups for plans without renames. The in-place full preview median was 5.858 to 4.199 ms and the diagnostic median was 5.794 to 4.210 ms. The unchanged, rename-heavy, sparse and 48-drop controls were 3.772 to 3.032, 8.306 to 6.520, 0.910 to 0.712 and 2.621 to 2.133 ms respectively. Each case used 40 warmups and 25 alternating batches of 20 runs. All sixteen reports matched 0.1.40, including ordered errors and open-target projection.

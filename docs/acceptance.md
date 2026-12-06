@@ -1,5 +1,20 @@
 # Verification evidence
 
+## Mooncakes 0.1.42 publication on 2026-12-06
+
+The release source was `92256efdf68837ae89ffef6ca9897691300233bf`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47630401511)
+passed on Windows and Ubuntu. All 48 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+The prepared rehearsal retains the target checks that still matter for records accepted by the source when no migration rule changes the row. Changed rows and closed targets that might reject old keys use the full validation. The local Release comparison used 256 records with 64 fields and two tightened declarations. Median full preview was 2.632 to 1.979 ms and diagnostics was 1.493 to 0.870 ms. Open-target diagnostics was 1.425 to 0.807 ms, sparse diagnostics 0.255 to 0.173 ms, and the changed-record preview control was 3.100 to 3.111 ms. With plan preparation included, the wide full preview was 2.701 to 2.029 ms and the two-field control was 3.162 to 3.544 microseconds. Each used 40 warmups and 25 interleaved batches. All 44 reports matched 0.1.41, including 12 generated schema pairs tested in both output modes.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.42) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.42.zip)
+matched the publisher archive and registry SHA-256 `bd094b71201932e157dd461a12c955544db086c15cb764dcfeadc73c0fef2fe5`.
+Registry publication timestamp: 2026-12-06T08:56:51.746970+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The archive README install command and documentation link both target this version.
+The installed consumer verified narrowed domains, added required fields, unrestricted old fields, ordered failures, and full target checks after conversion.
+
 ## Mooncakes 0.1.41 publication on 2026-12-06
 
 The release source was `8f69665720236e78f45ed4f1d6bdb2eb53dc8873`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47629099229)
