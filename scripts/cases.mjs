@@ -467,6 +467,37 @@ export function verify({ check, file, fixture }) {
     records: [{ ...extras, ttlSeconds: 30, legacy_region: 'eu', region: 'us' }],
   }, 1);
   assert.deepEqual(wideCollisionPreview, renameCollision);
+  const sparseRules = {
+    mode: 'rehearse',
+    source: { fields: {}, open: true },
+    target: { fields: { region: { type: 'string' }, status: { type: 'string' }, zone: { type: 'string' } } },
+    migration: {
+      rename: { old_region: 'region', region: 'status' },
+      drop: Array.from({ length: 16 }, (_, i) => 'retired_' + i),
+      defaults: { zone: 'default' },
+      replace_null: { zone: 'replacement' },
+    },
+    records: [
+      { region: 'active', zone: 'eu' },
+      { old_region: 'east', region: 'active', zone: 'eu' },
+      { zone: null }, {},
+      { retired_15: true, zone: 'eu' },
+      { region: 'active', status: 'existing', zone: 'eu' },
+    ],
+  };
+  const sparseRulesPreview = check(sparseRules, 1);
+  assert.deepEqual(sparseRulesPreview.records.map(row => [row.outcome, row.details]), [
+    ['ready', { status: 'active', zone: 'eu' }],
+    ['ready', { region: 'east', status: 'active', zone: 'eu' }],
+    ['ready', { zone: 'replacement' }],
+    ['ready', { zone: 'default' }],
+    ['ready', { zone: 'eu' }],
+    ['rename_collision', 'status'],
+  ]);
+  assert.deepEqual(check({ ...sparseRules, report: 'diagnostics' }, 1), {
+    ...sparseRulesPreview,
+    records: sparseRulesPreview.records.map(row => row.outcome === 'ready' ? { ...row, details: null } : row),
+  });
   const scaledInPlace = check({
     mode: 'rehearse', report: 'diagnostics',
     source: { fields: { ttlSeconds: { type: 'int' } } },

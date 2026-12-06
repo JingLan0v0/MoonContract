@@ -299,12 +299,14 @@ pub fn prepare_rehearsal(
   }
   let affected_names = rewrite_fields.keys().to_array()
   let null_replacement_names = rules.null_replacements.keys().to_array()
-  // A destination already present in the input must still be checked for collisions.
-  for name in rules.renames.values() {
-    rewrite_fields[name] = true
-  }
-  for name in null_replacement_names {
-    rewrite_fields[name] = true
+  // Rename destinations and null replacements must be processed during a rewrite,
+  // but presence alone triggers migration only for rename, drop, remap, and conversion inputs.
+  for names in [rules.renames.values(), null_replacement_names.iter()] {
+    for name in names {
+      if !rewrite_fields.contains(name) {
+        rewrite_fields[name] = false
+      }
+    }
   }
   let diagnostic_names = if target.open {
     let names : Map[String, Bool] = Map([])
@@ -455,7 +457,12 @@ fn apply_batch(
     guard record is Object(original) else {
       abort("validated record must be an object")
     }
-    let needs_migration = affected_names.any(name => original.contains(name)) ||
+    let has_affected_field = if original.length() < affected_names.length() / 2 {
+      original.keys().any(name => rewrite_fields.get(name) is Some(true))
+    } else {
+      affected_names.any(name => original.contains(name))
+    }
+    let needs_migration = has_affected_field ||
       default_names.any(name => !original.contains(name)) ||
       null_replacement_names.any(name => original.get(name) is Some(Null))
     let updated = if !include_values && !needs_migration {
