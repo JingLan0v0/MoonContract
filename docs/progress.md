@@ -1,3 +1,8 @@
+# MoonContract 0.1.21
+
+Published on 2026-12-06. Twenty-one CLI fixtures passed. In a local mixed-format diagnostic batch of 256 records with 96 extra fields each and 16 required migrations, Release execution median fell from 12.51 ms to 0.94 ms. Measurement excluded Node startup and JSON parsing and used 15 interleaved batches of eight runs per version. Diagnostic success and failure reports and complete preview output matched version 0.1.20 byte for byte.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.20
 
 Published on 2026-12-06. Twenty CLI fixtures passed. On 256 records with 96 extra fields each and an empty migration recipe, the local Release execution median fell from 12.29 ms to 0.10 ms. This measurement excluded JSON parsing and Node startup and used 15 interleaved batches of eight runs each. Successful diagnostic reports, rejected diagnostic reports and complete preview output all matched 0.1.19 byte for byte.
