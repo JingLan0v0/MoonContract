@@ -504,7 +504,10 @@ fn apply_batch(
             null_replacements.get(to) is Some(replacement) {
             replacement
           } else if numbers.get(name) is Some(conversion) &&
-            integer_value(value) is Some(n) {
+            value is Number(raw, ..) {
+            // Numeric rules only reference declared integer fields. The
+            // source validation above already checked this value and spelling.
+            let n = raw.to_int()
             match conversion {
               // Each operand is bounded by 1,000,000, so the Double product is exact.
               Multiply(factor) =>

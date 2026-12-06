@@ -84,3 +84,33 @@ test "a rehearsal preview owns its nested JSON values" {
   assert_eq(rule["label"], Json::string("preview"))
   assert_eq(second["details"], expected)
 }
+
+///|
+test "integer conversion relies on validated source values" {
+  let raw =
+    #|{"mode":"rehearse","source":{"fields":{"ms":{"type":"int","nullable":true}}},"target":{"fields":{"seconds":{"type":"int","nullable":true,"max":8}}},"migration":{"rename":{"ms":"seconds"},"divide":{"ms":100}},"records":[{"ms":-300},{"ms":-0},{"ms":null},{"ms":-299},{"ms":900},{"ms":300.0},{"ms":3e2},{}]}
+  let (result, ready) = @contract.execute(@contract.parse_json(raw))
+  assert_false(ready)
+  guard result is Object(summary) && summary["records"] is Array(rows) else {
+    fail("expected rehearsal records")
+  }
+  let outcomes = [
+    "ready", "ready", "ready", "inexact_division", "target_rejected", "source_rejected",
+    "source_rejected", "ready",
+  ]
+  assert_eq(rows.length(), outcomes.length())
+  for i, row in rows {
+    guard row is Object(fields) else { fail("expected a rehearsal record") }
+    assert_eq(fields["outcome"], Json::string(outcomes[i]))
+  }
+  guard rows[0] is Object(negative) &&
+    rows[1] is Object(zero) &&
+    rows[2] is Object(nullable) &&
+    rows[7] is Object(missing) else {
+    fail("expected successful rehearsal records")
+  }
+  assert_eq(negative["details"], @contract.parse_json("{\"seconds\":-3}"))
+  assert_eq(zero["details"], @contract.parse_json("{\"seconds\":0}"))
+  assert_eq(nullable["details"], @contract.parse_json("{\"seconds\":null}"))
+  assert_eq(missing["details"], @contract.parse_json("{}"))
+}
