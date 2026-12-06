@@ -448,6 +448,9 @@ export function verify({ check, file, fixture }) {
   const widePreview = check({ ...wideDiagnostics, report: 'full' }, 1);
   assert.deepEqual(widePreview.records[0].details, { ...extras, ttlSeconds: 30, region: 'eu' });
   assert.deepEqual(widePreview.records[1].details, { ...extras, ttlSeconds: 30, region: 'us' });
+  assert.deepEqual(widePreview.records[3].details, { ...extras, ttlSeconds: 30, region: 'us' });
+  assert.deepEqual(widePreview.records[4].details, { ...extras, ttlSeconds: 30, region: 'eu', tier: 'edge' });
+  assert.deepEqual(widePreview.records[5].details, { ...extras, ttlSeconds: 30, region: 'eu' });
   assert.deepEqual(widePreview.records.slice(6), sparseFull.records.slice(6));
   const renameExtra = check({
     ...sparseDiagnostics, migration: { rename: { legacy_region: 'region' } },
@@ -459,6 +462,11 @@ export function verify({ check, file, fixture }) {
     records: [{ ...extras, ttlSeconds: 30, legacy_region: 'eu', region: 'us' }],
   }, 1);
   assert.deepEqual(renameCollision.records[0], { index: 0, outcome: 'rename_collision', details: 'region' });
+  const wideCollisionPreview = check({
+    ...sparseDiagnostics, report: 'full', migration: { rename: { legacy_region: 'region' } },
+    records: [{ ...extras, ttlSeconds: 30, legacy_region: 'eu', region: 'us' }],
+  }, 1);
+  assert.deepEqual(wideCollisionPreview, renameCollision);
   const scaledInPlace = check({
     mode: 'rehearse', report: 'diagnostics',
     source: { fields: { ttlSeconds: { type: 'int' } } },

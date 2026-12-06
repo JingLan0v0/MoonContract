@@ -267,6 +267,7 @@ pub struct Rehearsal {
   priv rules : Migration
   priv default_names : Array[String]
   priv affected_names : Array[String]
+  priv rewrite_fields : Map[String, Bool]
   priv null_replacement_names : Array[String]
   priv diagnostic_names : Array[String]
 }
@@ -284,7 +285,7 @@ pub fn prepare_rehearsal(
     default_names.push(name)
   }
   default_names.sort()
-  let affected : Map[String, Bool] = Map([])
+  let rewrite_fields : Map[String, Bool] = Map([])
   for
     keys in [
       rules.renames.keys(),
@@ -293,8 +294,17 @@ pub fn prepare_rehearsal(
       rules.numbers.keys(),
     ] {
     for name in keys {
-      affected[name] = true
+      rewrite_fields[name] = true
     }
+  }
+  let affected_names = rewrite_fields.keys().to_array()
+  let null_replacement_names = rules.null_replacements.keys().to_array()
+  // A destination already present in the input must still be checked for collisions.
+  for name in rules.renames.values() {
+    rewrite_fields[name] = true
+  }
+  for name in null_replacement_names {
+    rewrite_fields[name] = true
   }
   let diagnostic_names = if target.open {
     let names : Map[String, Bool] = Map([])
@@ -316,8 +326,9 @@ pub fn prepare_rehearsal(
     rules,
     default_names,
     diagnostic_names,
-    affected_names: affected.keys().to_array(),
-    null_replacement_names: rules.null_replacements.keys().to_array(),
+    affected_names,
+    rewrite_fields,
+    null_replacement_names,
   }
 }
 
@@ -422,6 +433,7 @@ fn apply_batch(
     rules,
     default_names,
     affected_names,
+    rewrite_fields,
     null_replacement_names,
     diagnostic_names,
   } = plan
@@ -461,7 +473,13 @@ fn apply_batch(
         names
       }
       if needs_migration {
+        let skip_unrelated = rewrite_fields.length() <
+          original_names.length() / 2
         for name in original_names {
+          if skip_unrelated && !rewrite_fields.contains(name) {
+            changed[name] = original[name]
+            continue
+          }
           if drops.contains(name) {
             continue
           }
