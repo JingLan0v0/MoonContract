@@ -402,7 +402,7 @@ fn detach_preview_fields(fields : Map[String, Json]) -> Unit {
   let copy_node = fn(value : Json) -> Json {
     match value {
       Object(source) => {
-        let target : Map[String, Json] = Map([])
+        let target : Map[String, Json] = Map([], capacity=source.length())
         pending.push(PreviewObject(source, target))
         Json::object(target)
       }
@@ -576,7 +576,8 @@ fn apply_batch(
     }
     passed += 1
     let details = if include_values {
-      if target.open && updated is Object(fields) {
+      // Closed sources and validated migration rules only contribute scalar values.
+      if source.open && target.open && updated is Object(fields) {
         detach_preview_fields(fields)
       }
       updated
