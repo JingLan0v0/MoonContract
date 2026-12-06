@@ -322,6 +322,47 @@ fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
 }
 
 ///|
+priv enum PreviewContainer {
+  PreviewObject(Map[String, Json], Map[String, Json])
+  PreviewArray(Array[Json], Array[Json])
+}
+
+///|
+/// Give caller-owned arrays and objects to a successful full preview.
+fn copy_preview(value : Json) -> Json {
+  let pending : Array[PreviewContainer] = []
+  let copy_node = fn(value : Json) -> Json {
+    match value {
+      Object(source) => {
+        let target : Map[String, Json] = Map([])
+        pending.push(PreviewObject(source, target))
+        Json::object(target)
+      }
+      Array(source) => {
+        let target : Array[Json] = []
+        pending.push(PreviewArray(source, target))
+        Json::array(target)
+      }
+      _ => value
+    }
+  }
+  let preview = copy_node(value)
+  while pending.pop() is Some(container) {
+    match container {
+      PreviewObject(source, target) =>
+        for name, child in source {
+          target[name] = copy_node(child)
+        }
+      PreviewArray(source, target) =>
+        for child in source {
+          target.push(copy_node(child))
+        }
+    }
+  }
+  preview
+}
+
+///|
 fn apply_batch(
   plan : Rehearsal,
   records : Array[Json],
@@ -386,7 +427,14 @@ fn apply_batch(
       return check_entry("target_rejected", i, migration_issues(target_issues))
     }
     passed += 1
-    check_entry("ready", i, if include_values { updated } else { Json::null() })
+    let details = if !include_values {
+      Json::null()
+    } else if target.open {
+      copy_preview(updated)
+    } else {
+      updated
+    }
+    check_entry("ready", i, details)
   })
   let all_ready = passed == records.length()
   (

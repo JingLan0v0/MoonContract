@@ -38,3 +38,44 @@ test "prepared rehearsal can be reused and retains its validated defaults" {
     }
   }
 }
+
+///|
+test "a rehearsal preview owns its nested JSON values" {
+  let raw =
+    #|{"metadata":{"rules":[{"label":"original"}]}}
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let input = @contract.parse_json(raw)
+  let expected = @contract.parse_json(raw)
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let (report, ready) = plan.run([input, input])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(first) &&
+    rows[1] is Object(second) &&
+    first["details"] is Object(preview) &&
+    preview["metadata"] is Object(metadata) &&
+    metadata["rules"] is Array(rules) &&
+    rules[0] is Object(rule) else {
+    fail("expected nested preview values")
+  }
+  rule["label"] = Json::string("preview")
+  rules.push(Json::null())
+  assert_eq(input, expected)
+  assert_eq(second["details"], expected)
+  guard input is Object(record) &&
+    record["metadata"] is Object(source) &&
+    source["rules"] is Array(source_rules) &&
+    source_rules[0] is Object(source_rule) else {
+    fail("expected original nested values")
+  }
+  source_rule["label"] = Json::string("edited input")
+  assert_eq(rule["label"], Json::string("preview"))
+  assert_eq(second["details"], expected)
+}
