@@ -1,3 +1,8 @@
+# MoonContract 0.1.34
+
+Published on 2026-12-06. A local Release comparison used an already parsed 64-integer-field contract and parsed records. Median validation for out-of-range records was 3.010 to 1.966 microseconds, and for valid records it was 2.378 to 2.818. Each comparison used 3,000 warmups and 21 interleaved batches of 2,000 operations. In five independent repeats with version order alternated, the median of valid-record medians was 2.583 to 2.385 microseconds, and the out-of-range median was 2.859 to 2.000 microseconds. All 37 CLI cases matched 0.1.33, including range endpoints, negative zero, fractional and exponent spellings, rounded and underflowing numbers, and migration factors.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.33
 
 Published on 2026-12-06. A local Release comparison used 64 declared fields, eight of them required, and parsed records. Median time with one extra key was 4.624 to 3.198 microseconds, with 16 it was 8.807 to 7.550, and with 128 it was 25.387 to 25.169. The valid closed control was 2.472 to 2.115 and the open control was 2.449 to 2.079. Each comparison used 3,000 warmups and 21 interleaved batches of 2,000 operations. All 14 CLI reports were byte-identical to 0.1.32, with diagnostic order independently checked.

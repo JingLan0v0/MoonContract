@@ -1,5 +1,20 @@
 # Verification evidence
 
+## Mooncakes 0.1.34 publication on 2026-12-06
+
+The release source was `fa41eb8978d707d6873f202654d96a31d3fa215c`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47619478707)
+passed on Windows and Ubuntu. All 48 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+A local Release comparison used an already parsed 64-integer-field contract and parsed records. Median validation for out-of-range records was 3.010 to 1.966 microseconds, and for valid records it was 2.378 to 2.818. Each comparison used 3,000 warmups and 21 interleaved batches of 2,000 operations. In five independent repeats with version order alternated, the median of valid-record medians was 2.583 to 2.385 microseconds, and the out-of-range median was 2.859 to 2.000 microseconds. All 37 CLI cases matched 0.1.33, including range endpoints, negative zero, fractional and exponent spellings, rounded and underflowing numbers, and migration factors.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.34) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.34.zip)
+matched the publisher archive and registry SHA-256 `7ec154df789dfebdcbec1553aba7bd5a35e7b66d85f3f60c9a5bfd8512a84b3c`.
+Registry publication timestamp: 2026-12-06T06:46:04.806048+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The archive README install command and documentation link both target this version.
+The installed consumer checked valid endpoints and negative zero, rejected out-of-range and noninteger text, and rejected an inconsistent programmatic number spelling.
+
 ## Mooncakes 0.1.33 publication on 2026-12-06
 
 The release source was `e7d51aece83bae90deae022f553835b7ba638923`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47618794890)
