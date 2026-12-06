@@ -406,8 +406,32 @@ export function verify({ check, file, fixture }) {
     ...validationOnly, migration: { drop: ['legacy'] }, records: [validationOnly.records[2]],
   });
   assert.deepEqual(activeRules.records[0], { index: 0, outcome: 'ready', details: null });
+  const sparseDiagnostics = fixture('rehearse-sparse-diagnostics');
+  const sparseReport = file('rehearse-sparse-diagnostics', 1);
+  assert.deepEqual([sparseReport.passed, sparseReport.total], [6, 9]);
+  assert.deepEqual(sparseReport.records.map(row => row.outcome), [
+    'ready', 'ready', 'ready', 'ready', 'ready', 'ready',
+    'inexact_division', 'target_rejected', 'source_rejected',
+  ]);
+  const sparseFull = check({ ...sparseDiagnostics, report: 'full' }, 1);
+  assert.deepEqual(sparseFull.records.slice(0, 6).map(row => row.details), [
+    { ttlSeconds: 30, region: 'eu' }, { ttlSeconds: 30, region: 'us' },
+    { ttlSeconds: 30, region: 'eu' }, { ttlSeconds: 30, region: 'us' },
+    { ttlSeconds: 30, region: 'eu', tier: 'edge' }, { ttlSeconds: 30, region: 'eu' },
+  ]);
+  assert.deepEqual(sparseReport, {
+    ...sparseFull,
+    records: sparseFull.records.map(row => row.outcome === 'ready' ? { ...row, details: null } : row),
+  });
+  const scaledInPlace = check({
+    mode: 'rehearse', report: 'diagnostics',
+    source: { fields: { ttlSeconds: { type: 'int' } } },
+    target: { fields: { ttlSeconds: { type: 'int', min: 7, max: 7 } } },
+    migration: { divide: { ttlSeconds: 1000 } }, records: [{ ttlSeconds: 7000 }],
+  });
+  assert.equal(scaledInPlace.ready, true);
   return {
-    fixtureFiles: 20, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
+    fixtureFiles: 21, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
     openRecordFindings: open.findings.length,
   };
 }

@@ -266,6 +266,8 @@ pub struct Rehearsal {
   priv target : Contract
   priv rules : Migration
   priv default_names : Array[String]
+  priv affected_names : Array[String]
+  priv null_replacement_names : Array[String]
 }
 
 ///|
@@ -281,7 +283,26 @@ pub fn prepare_rehearsal(
     default_names.push(name)
   }
   default_names.sort()
-  { source, target, rules, default_names, }
+  let affected : Map[String, Bool] = Map([])
+  for
+    keys in [
+      rules.renames.keys(),
+      rules.drops.keys(),
+      rules.remaps.keys(),
+      rules.numbers.keys(),
+    ] {
+    for name in keys {
+      affected[name] = true
+    }
+  }
+  {
+    source,
+    target,
+    rules,
+    default_names,
+    affected_names: affected.keys().to_array(),
+    null_replacement_names: rules.null_replacements.keys().to_array(),
+  }
 }
 
 ///|
@@ -374,7 +395,14 @@ fn apply_batch(
   records : Array[Json],
   include_values : Bool,
 ) -> (Json, Bool) {
-  let { source, target, rules, default_names, } = plan
+  let {
+    source,
+    target,
+    rules,
+    default_names,
+    affected_names,
+    null_replacement_names,
+  } = plan
   let {
     renames,
     merge_equal_renames,
@@ -384,26 +412,22 @@ fn apply_batch(
     remaps,
     numbers,
   } = rules
-  let validation_only = !include_values &&
-    renames.is_empty() &&
-    defaults.is_empty() &&
-    null_replacements.is_empty() &&
-    drops.is_empty() &&
-    remaps.is_empty() &&
-    numbers.is_empty()
   let mut passed = 0
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
     if !source_issues.is_empty() {
       return check_entry("source_rejected", i, migration_issues(source_issues))
     }
-    // With no rules and no preview values to return, validation can use the input.
-    let updated = if validation_only {
+    guard record is Object(original) else {
+      abort("validated record must be an object")
+    }
+    // Diagnostics can validate the original when the rules cannot change this record.
+    let updated = if !include_values &&
+      !affected_names.any(name => original.contains(name)) &&
+      !default_names.any(name => !original.contains(name)) &&
+      !null_replacement_names.any(name => original.get(name) is Some(Null)) {
       record
     } else {
-      guard record is Object(original) else {
-        abort("validated record must be an object")
-      }
       let changed : Map[String, Json] = Map([])
       let original_names : Array[String] = []
       for name in original.keys() {

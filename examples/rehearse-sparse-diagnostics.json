@@ -1,0 +1,105 @@
+{
+  "mode": "rehearse",
+  "report": "diagnostics",
+  "source": {
+    "open": true,
+    "fields": {
+      "ttl_ms": {
+        "type": "int"
+      },
+      "tier": {
+        "type": "string",
+        "allowed": [
+          "dev",
+          "prod"
+        ]
+      }
+    }
+  },
+  "target": {
+    "open": true,
+    "fields": {
+      "ttlSeconds": {
+        "type": "int",
+        "required": true,
+        "min": 0,
+        "max": 60
+      },
+      "region": {
+        "type": "string",
+        "required": true,
+        "allowed": [
+          "eu",
+          "us"
+        ]
+      },
+      "tier": {
+        "type": "string",
+        "allowed": [
+          "edge",
+          "prod"
+        ]
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "ttl_ms": "ttlSeconds"
+    },
+    "divide": {
+      "ttl_ms": 1000
+    },
+    "drop": [
+      "legacyTrace"
+    ],
+    "remap": {
+      "tier": {
+        "dev": "edge"
+      }
+    },
+    "defaults": {
+      "region": "eu"
+    },
+    "replace_null": {
+      "region": "us"
+    }
+  },
+  "records": [
+    {
+      "ttlSeconds": 30,
+      "region": "eu"
+    },
+    {
+      "ttl_ms": 30000,
+      "region": "us"
+    },
+    {
+      "ttlSeconds": 30
+    },
+    {
+      "ttlSeconds": 30,
+      "region": null
+    },
+    {
+      "ttlSeconds": 30,
+      "region": "eu",
+      "tier": "dev"
+    },
+    {
+      "ttlSeconds": 30,
+      "region": "eu",
+      "legacyTrace": true
+    },
+    {
+      "ttl_ms": 30001,
+      "region": "eu"
+    },
+    {
+      "ttlSeconds": 80,
+      "region": "eu"
+    },
+    {
+      "ttl_ms": "30"
+    }
+  ]
+}

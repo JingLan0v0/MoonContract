@@ -20,6 +20,7 @@
 | `rehearse-dual-write.json` | 对滚动升级期间同时写出的旧字段和新字段做一致性检查 | 3/6 就绪。只合并换算后一致且符合新契约的值。 |
 | `rehearse-legacy-aliases.json` | 将毫秒和秒两代旧字段统一迁到新字段 `ttlSeconds` | 5/8 就绪。不同值、非整除值和越界值均被拦截。 |
 | `rehearse-validation-only.json` | 规则为空时直接用旧记录检查新契约，并生成 CI 诊断 | 1/5 就绪。保留源校验、目标校验和失败字段。 |
+| `rehearse-sparse-diagnostics.json` | 对新旧格式混合的批次执行诊断，直接校验无需转换的记录 | 6/9 就绪。仍会执行需要的换算、替换空值、补默认值和移除旧字段。 |
 
 从仓库根目录构建 `moon build cmd/main --target js --release --deny-warn`，再运行 `node _build/js/release/build/cmd/main/main.js examples/rehearse-blocked.json`。生产接入可用退出码阻断部署，并按报告的零起始记录索引定位原配置。
 
@@ -53,7 +54,7 @@
 
 ## CI 诊断输出
 
-在请求顶层设置 `"report": "diagnostics"`，报告仍包含批次结果、记录索引、结果类型和失败字段。成功项的 `details` 为 `null`。退出码与默认报告一致。省略 `report` 或设为 `"full"` 会继续输出成功转换的记录，供调用方预览。诊断中仍会显示字段名和冲突目标。迁移规则为空且仅需要诊断时，可以直接校验输入记录，省去逐条构造预览副本的开销。
+在请求顶层设置 `"report": "diagnostics"`，报告仍包含批次结果、记录索引、结果类型和失败字段。成功项的 `details` 为 `null`。退出码与默认报告一致。省略 `report` 或设为 `"full"` 会继续输出成功转换的记录，供调用方预览。诊断中仍会显示字段名和冲突目标。仅需要诊断时，如果某条记录的现有字段、缺席字段和空值都不会触发迁移规则，就直接校验该记录，省去构造副本的开销。仍按同样的方式报告源契约和目标契约的违规项。
 
 ## 批量复用同一份迁移规则
 
