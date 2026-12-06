@@ -1,0 +1,66 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "open": true,
+    "fields": {
+      "ttl_ms": {
+        "type": "int"
+      },
+      "ttl_s": {
+        "type": "int"
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "ttlSeconds": {
+        "type": "int",
+        "required": true,
+        "min": 0,
+        "max": 120
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "ttl_ms": "ttlSeconds",
+      "ttl_s": "ttlSeconds"
+    },
+    "divide": {
+      "ttl_ms": 1000
+    },
+    "defaults": {
+      "ttlSeconds": 30
+    },
+    "merge_equal_renames": true
+  },
+  "records": [
+    {
+      "ttl_ms": 45000
+    },
+    {
+      "ttl_s": 60
+    },
+    {
+      "ttl_ms": 25000,
+      "ttl_s": 25,
+      "ttlSeconds": 25
+    },
+    {
+      "ttl_ms": 30000,
+      "ttl_s": 35
+    },
+    {
+      "ttl_ms": 30001,
+      "ttl_s": 35
+    },
+    {
+      "ttlSeconds": 120
+    },
+    {},
+    {
+      "ttl_ms": 121000,
+      "ttl_s": 121
+    }
+  ]
+}

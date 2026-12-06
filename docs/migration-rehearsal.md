@@ -18,6 +18,7 @@
 | `rehearse-open-drop.json` | 从允许额外字段的旧配置显式移除 `legacyTrace`，再校验关闭额外字段的新契约 | 3/5 就绪。未列入规则的 `owner` 仍由新契约拦截。 |
 | `rehearse-open-rename.json` | 把旧配置中的额外字段 `datacenter` 迁移到新契约声明的 `region` | 2/6 就绪。未知地区、目标同名值、非法旧 ID 和非字符串值均被报告。 |
 | `rehearse-dual-write.json` | 对滚动升级期间同时写出的旧字段和新字段做一致性检查 | 3/6 就绪。只合并换算后一致且符合新契约的值。 |
+| `rehearse-legacy-aliases.json` | 将毫秒和秒两代旧字段统一迁到新字段 `ttlSeconds` | 5/8 就绪。不同值、非整除值和越界值均被拦截。 |
 
 从仓库根目录构建 `moon build cmd/main --target js --release --deny-warn`，再运行 `node _build/js/release/build/cmd/main/main.js examples/rehearse-blocked.json`。生产接入可用退出码阻断部署，并按报告的零起始记录索引定位原配置。
 
@@ -27,7 +28,7 @@
 
 ## 演练滚动升级中的双写
 
-新旧字段并存时，默认报告改名冲突。可显式设置 `"merge_equal_renames": true`，让同一目标字段的两个值在改名、换算或映射后校验一致时合并。两个值都必须符合目标字段契约，任一值不同或不合法时仍报告失败。
+新旧字段并存时，默认报告改名冲突。可显式设置 `"merge_equal_renames": true`，让同一目标字段的两个值在改名、换算或映射后校验一致时合并。开启该选项时，多个旧字段也可以在 `rename` 中指向同一个新字段。每条记录中实际出现的值都必须在转换后一致且符合目标字段契约。只出现其中一个旧字段时，可以直接使用它转换后的值。
 
 ## 迁移字符串选项
 

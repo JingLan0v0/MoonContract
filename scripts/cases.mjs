@@ -362,8 +362,35 @@ export function verify({ check, file, fixture }) {
   assert.deepEqual(check(targetFirst).records[0].details, { a: 'new' });
   const wrongType = check({ ...dualWrite, records: [{ timeoutMillis: 30000, timeout_s: '30' }] }, 1);
   assert.equal(wrongType.records[0].outcome, 'rename_collision');
+  const aliases = fixture('rehearse-legacy-aliases');
+  const aliased = file('rehearse-legacy-aliases', 1);
+  assert.deepEqual([aliased.passed, aliased.total], [5, 8]);
+  assert.deepEqual(aliased.records.map(row => [row.outcome, row.details]), [
+    ['ready', { ttlSeconds: 45 }],
+    ['ready', { ttlSeconds: 60 }],
+    ['ready', { ttlSeconds: 25 }],
+    ['rename_collision', 'ttlSeconds'],
+    ['inexact_division', 'ttlSeconds'],
+    ['ready', { ttlSeconds: 120 }],
+    ['ready', { ttlSeconds: 30 }],
+    ['rename_collision', 'ttlSeconds'],
+  ]);
+  const disabledAliases = { ...aliases.migration };
+  delete disabledAliases.merge_equal_renames;
+  assert.match(check({ ...aliases, migration: disabledAliases }, 2), /duplicate rename destination/);
+  assert.match(check({ ...aliases, migration: {
+    ...aliases.migration, merge_equal_renames: false,
+  } }, 2), /duplicate rename destination/);
+  const conflictingThird = check({ ...aliases, records: [{
+    ttlSeconds: 25, ttl_s: 26, ttl_ms: 25000,
+  }] }, 1);
+  assert.equal(conflictingThird.records[0].outcome, 'rename_collision');
+  const reversed = check({ ...aliases, migration: {
+    ...aliases.migration, rename: { ttl_s: 'ttlSeconds', ttl_ms: 'ttlSeconds' },
+  } }, 1);
+  assert.deepEqual(reversed, aliased);
   return {
-    fixtureFiles: 18, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
+    fixtureFiles: 19, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
     openRecordFindings: open.findings.length,
   };
 }

@@ -147,7 +147,7 @@ fn read_migration(
         name,
       )
     }
-    if destinations.contains(dest) {
+    if destinations.contains(dest) && !merge_equal_renames {
       raise ContractError("duplicate rename destination: " + dest)
     }
     moves[name] = dest
