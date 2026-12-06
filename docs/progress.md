@@ -1,3 +1,8 @@
+# MoonContract 0.1.41
+
+Published on 2026-12-06. The local Release comparison reused prepared rules and parsed data. The main case had 256 records with 64 declared fields and updated values in place. The migration map reserves capacity from the actual projected key count and skips conflict lookups for plans without renames. The in-place full preview median was 5.858 to 4.199 ms and the diagnostic median was 5.794 to 4.210 ms. The unchanged, rename-heavy, sparse and 48-drop controls were 3.772 to 3.032, 8.306 to 6.520, 0.910 to 0.712 and 2.621 to 2.133 ms respectively. Each case used 40 warmups and 25 alternating batches of 20 runs. All sixteen reports matched 0.1.40, including ordered errors and open-target projection.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.40
 
 Published on 2026-12-06. The Release comparison reused prepared plans and parsed data for 256 records. Closed-source records held 64 declared fields, and the open-source nested case added a 96-key object with a small nested array. Full unchanged preview median was 2.959 to 2.860 ms, full flat migration median was 3.557 to 3.563 ms, and full preview with wide nested objects was 10.209 to 9.533 ms. The small nested control was 7.660 to 7.797 ms and the diagnostic control was 3.342 to 3.437 ms. Each used 40 warmups and 25 interleaved batches of 20 runs. All fourteen reports matched 0.1.39.

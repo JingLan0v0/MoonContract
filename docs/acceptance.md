@@ -1,5 +1,20 @@
 # Verification evidence
 
+## Mooncakes 0.1.41 publication on 2026-12-06
+
+The release source was `8f69665720236e78f45ed4f1d6bdb2eb53dc8873`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47629099229)
+passed on Windows and Ubuntu. All 48 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+The local Release comparison reused prepared rules and parsed data. The main case had 256 records with 64 declared fields and updated values in place. The migration map reserves capacity from the actual projected key count and skips conflict lookups for plans without renames. The in-place full preview median was 5.858 to 4.199 ms and the diagnostic median was 5.794 to 4.210 ms. The unchanged, rename-heavy, sparse and 48-drop controls were 3.772 to 3.032, 8.306 to 6.520, 0.910 to 0.712 and 2.621 to 2.133 ms respectively. Each case used 40 warmups and 25 alternating batches of 20 runs. All sixteen reports matched 0.1.40, including ordered errors and open-target projection.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.41) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.41.zip)
+matched the publisher archive and registry SHA-256 `7ad462ed378461af7b063c94db73da239e5b75572d028b6c1aea482053345f43`.
+Registry publication timestamp: 2026-12-06T08:41:35.470730+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The archive README install command and documentation link both target this version.
+The installed consumer verified same-name numeric conversion, remapping, explicit null handling, defaults, and rename collision diagnostics.
+
 ## Mooncakes 0.1.40 publication on 2026-12-06
 
 The release source was `9c22611ed6f97a72852417dbad4376ffff76e255`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47624878083)
