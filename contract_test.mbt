@@ -80,3 +80,25 @@ test "closed records with surplus keys preserve diagnostic order" {
     ("unknown", "unknown_field"),
   ])
 }
+
+///|
+test "integer validation preserves both numeric bounds and original spelling" {
+  let raw =
+    #|{"fields":{"n":{"type":"int","min":-3,"max":3}}}
+  let schema = @contract.parse_contract(@contract.parse_json(raw))
+  let cases = [
+    (Json::number(-3.0), true),
+    (Json::number(3.0), true),
+    (Json::number(-0.0, repr="-0"), true),
+    (Json::number(2.0, repr="2"), true),
+    (Json::number(-0.9), false),
+    (Json::number(3.1), false),
+    (Json::number(4.0), false),
+    (Json::number(2.0, repr="1"), false),
+    (Json::number(2.0, repr="2e0"), false),
+  ]
+  for (value, accepted) in cases {
+    let record = Json::object(Map([("n", value)]))
+    assert_eq(@contract.validate(schema, record).is_empty(), accepted)
+  }
+}

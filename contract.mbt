@@ -64,14 +64,21 @@ fn boolean_option(value : Json?, label : String) -> Bool raise ContractError {
 }
 
 ///|
-fn integer_value(value : Json) -> Int32? {
+fn integer_value(
+  value : Json,
+  low~ : Int32 = -1000000,
+  high~ : Int32 = 1000000,
+) -> Int32? {
   guard value is Number(n, repr~) &&
-    n >= -1000000.0 &&
-    n <= 1000000.0 &&
-    n == n.floor() else {
+    n >= low.to_double() &&
+    n <= high.to_double() else {
     return None
   }
+  // The bounds fit in Int32, so an exact round trip rules out fractions.
   let i = n.to_int()
+  if n != i.to_double() {
+    return None
+  }
   if repr is Some(s) && s != i.to_string() && !(i == 0 && s == "-0") {
     return None
   }
@@ -193,8 +200,7 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
 ///|
 fn accepts(domain : Domain, value : Json) -> Bool {
   match domain {
-    Integer(low, high) =>
-      integer_value(value) is Some(n) && n >= low && n <= high
+    Integer(low, high) => integer_value(value, low~, high~) is Some(_)
     Text(None) => value is String(_)
     Text(Some(allowed)) => value is String(s) && allowed.members.contains(s)
     Flag => value is (True | False)
