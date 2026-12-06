@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.14 publication on 2026-12-06
+
+The release source was `5032e57fc98f4e2957ce7fd876f4862c4ac10e14`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47602417533)
+passed on Windows and Ubuntu. All 42 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Fifteen CLI fixtures passed. Version 0.1.13 rejected the explicit retirement rule for a reused name. The same manifest in 0.1.14 migrated two of five records, using the canonical source value. The missing canonical field remained a target error and invalid legacy data remained a source error.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.14) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.14.zip)
+matched the publisher archive and registry SHA-256 `bc3550721865baf8c08422380995b972d401d742244dda150b859d1eb2445887`.
+Registry publication timestamp: 2026-12-06T03:17:40.608816+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer verified both the successful rename and rejection of a missing canonical value.
+
 ## Mooncakes 0.1.13 publication on 2026-12-06
 
 The release source was `b7170c33dbba50e3d84b9063f94d84c80b9393b7`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47549451802)
