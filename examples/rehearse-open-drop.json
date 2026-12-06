@@ -1,0 +1,52 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "open": true,
+    "fields": {
+      "id": {
+        "type": "string",
+        "required": true
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "service_id": {
+        "type": "string",
+        "required": true
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "id": "service_id"
+    },
+    "drop": [
+      "legacyTrace"
+    ]
+  },
+  "records": [
+    {
+      "id": "api",
+      "legacyTrace": {
+        "enabled": true
+      }
+    },
+    {
+      "id": "worker",
+      "legacyTrace": null
+    },
+    {
+      "id": "cache"
+    },
+    {
+      "id": "queue",
+      "legacyTrace": false,
+      "owner": "platform"
+    },
+    {
+      "id": 42,
+      "legacyTrace": true
+    }
+  ]
+}

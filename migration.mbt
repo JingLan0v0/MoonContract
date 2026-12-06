@@ -178,7 +178,7 @@ fn read_migration(
     }
     for raw_name in names {
       guard raw_name is String(name) &&
-        source.fields.contains(name) &&
+        (source.open || source.fields.contains(name)) &&
         (!target.fields.contains(name) || destinations.contains(name)) else {
         raise ContractError("drop must name a retired source field")
       }

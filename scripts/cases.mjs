@@ -285,8 +285,31 @@ export function verify({ check, file, fixture }) {
     migration: { ...reused.migration, defaults: { service_name: 'fallback' } },
     records: [{ service_name: 'stale' }],
   }).records[0].details, { service_name: 'fallback' });
+  const openDrop = fixture('rehearse-open-drop');
+  const normalized = file('rehearse-open-drop', 1);
+  assert.deepEqual([normalized.passed, normalized.total], [3, 5]);
+  assert.deepEqual(normalized.records.map(row => [row.outcome, row.details]), [
+    ['ready', { service_id: 'api' }],
+    ['ready', { service_id: 'worker' }],
+    ['ready', { service_id: 'cache' }],
+    ['target_rejected', [{ field: 'owner', reason: 'unknown_field' }]],
+    ['source_rejected', [{ field: 'id', reason: 'value_outside_domain' }]],
+  ]);
+  assert.match(check({ ...openDrop, source: { ...openDrop.source, open: false } }, 2),
+    /drop must name a retired source field/);
+  const retained = { fields: { ...openDrop.target.fields, legacyTrace: { type: 'bool' } } };
+  assert.match(check({ ...openDrop, target: retained }, 2), /drop must name a retired source field/);
+  const passthrough = check({
+    ...openDrop,
+    target: { ...openDrop.target, open: true },
+    records: [openDrop.records[3]],
+  });
+  assert.deepEqual(passthrough.records[0].details, { service_id: 'queue', owner: 'platform' });
+  const diagnosticDrop = check({ ...openDrop, report: 'diagnostics' }, 1);
+  assert.equal(diagnosticDrop.records[0].details, null);
+  assert.deepEqual(diagnosticDrop.records[3].details, normalized.records[3].details);
   return {
-    fixtureFiles: 15, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
+    fixtureFiles: 16, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
     openRecordFindings: open.findings.length,
   };
 }
