@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.28 publication on 2026-12-06
+
+The release source was `34bf15e30ddbe46b01f1ecdb858f66c5b75b72d9`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47614071340)
+passed on Windows and Ubuntu. All 48 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+In a local Release comparison with 0.1.27 on 256 sparse records (224 unchanged) and 65 presence-triggered rules, median prepared-batch time was 0.576 to 0.165 ms for diagnostics and 0.628 to 0.221 ms for full previews. Each measurement used 30 warmups and 21 interleaved batches of 15 runs. It excluded plan preparation, input parsing, serialization, and Node startup. Both successful reports and rejected rows matched byte for byte.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.28) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.28.zip)
+matched the publisher archive and registry SHA-256 `978b3449563e8995ce607279d2ebfaa8ad1f990a2dd4c2b89a6c6c8e8117d352`.
+Registry publication timestamp: 2026-12-06T05:39:52.697902+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer verified sparse unit conversion, defaults, null replacement, field removal, and rename collisions in full and diagnostic reports.
+
 ## Mooncakes 0.1.27 publication on 2026-12-06
 
 The release source was `c0b016ef0df2c587b543d415f1c93376b8f3a242`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47613008316)

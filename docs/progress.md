@@ -1,3 +1,8 @@
+# MoonContract 0.1.28
+
+Published on 2026-12-06. In a local Release comparison with 0.1.27 on 256 sparse records (224 unchanged) and 65 presence-triggered rules, median prepared-batch time was 0.576 to 0.165 ms for diagnostics and 0.628 to 0.221 ms for full previews. Each measurement used 30 warmups and 21 interleaved batches of 15 runs. It excluded plan preparation, input parsing, serialization, and Node startup. Both successful reports and rejected rows matched byte for byte.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.27
 
 Published on 2026-12-06. For a local full preview of 256 records all requiring a unit conversion and carrying 96 scalar extras plus a nested extra, Release execution median fell from 14.22 ms to 11.19 ms across 15 interleaved batches of eight runs. JSON parsing, serialization and Node startup were excluded. Full previews, successful diagnostics and rejected reports matched 0.1.26 byte for byte.
