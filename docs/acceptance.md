@@ -1,5 +1,20 @@
 # Verification evidence
 
+## Mooncakes 0.1.43 publication on 2026-12-06
+
+The release source was `f8bbabd29694a0f5c699f9b1f51aaee95cf8e27c`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47631352179)
+passed on Windows and Ubuntu. All 48 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Enum declarations now detect repeated choices while walking the sorted options and reserve lookup space from the parsed field and option counts. The local Release comparison compiled schemas from already parsed JSON. The median for 64 fields with 32 choices each was 545.33 to 413.49 microseconds. The 64-field mixed and boolean controls were 43.33 to 39.93 and 30.68 to 28.50 microseconds. The two-field and small enum controls were 0.96 to 0.93 and 1.07 to 0.96 microseconds. Each used 1,000 warmups and 21 alternating batches of 500 compilations. All 37 CLI outputs matched 0.1.42, including 22 invalid schemas. A narrowed-enum witness was checked against both schemas.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.43) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.43.zip)
+matched the publisher archive and registry SHA-256 `34d023f278be4d67194a0f81c09af411e6a057b2525fb538ffc69ab764735fbd`.
+Registry publication timestamp: 2026-12-06T09:07:44.423109+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The archive README install command and documentation link both target this version.
+The installed consumer verified Unicode membership, escaped duplicate detection, and a replayed narrowing witness.
+
 ## Mooncakes 0.1.42 publication on 2026-12-06
 
 The release source was `92256efdf68837ae89ffef6ca9897691300233bf`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47630401511)

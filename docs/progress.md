@@ -1,3 +1,8 @@
+# MoonContract 0.1.43
+
+Published on 2026-12-06. Enum declarations now detect repeated choices while walking the sorted options and reserve lookup space from the parsed field and option counts. The local Release comparison compiled schemas from already parsed JSON. The median for 64 fields with 32 choices each was 545.33 to 413.49 microseconds. The 64-field mixed and boolean controls were 43.33 to 39.93 and 30.68 to 28.50 microseconds. The two-field and small enum controls were 0.96 to 0.93 and 1.07 to 0.96 microseconds. Each used 1,000 warmups and 21 alternating batches of 500 compilations. All 37 CLI outputs matched 0.1.42, including 22 invalid schemas. A narrowed-enum witness was checked against both schemas.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.42
 
 Published on 2026-12-06. The prepared rehearsal retains the target checks that still matter for records accepted by the source when no migration rule changes the row. Changed rows and closed targets that might reject old keys use the full validation. The local Release comparison used 256 records with 64 fields and two tightened declarations. Median full preview was 2.632 to 1.979 ms and diagnostics was 1.493 to 0.870 ms. Open-target diagnostics was 1.425 to 0.807 ms, sparse diagnostics 0.255 to 0.173 ms, and the changed-record preview control was 3.100 to 3.111 ms. With plan preparation included, the wide full preview was 2.701 to 2.029 ms and the two-field control was 3.162 to 3.544 microseconds. Each used 40 warmups and 25 interleaved batches. All 44 reports matched 0.1.41, including 12 generated schema pairs tested in both output modes.
