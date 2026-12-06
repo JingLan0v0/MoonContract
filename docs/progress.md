@@ -1,3 +1,8 @@
+# MoonContract 0.1.19
+
+Published on 2026-12-06. Nineteen CLI fixtures passed. The published 0.1.18 CLI rejected a recipe with several legacy names for a single target field. The same explicit merge recipe in 0.1.19 migrated five of eight records, including alternatives expressed in different units. Conflicting values, inexact division and values outside the target contract were all blocked. Strict mode still rejected a duplicate rename destination.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.18
 
 Published on 2026-12-06. Eighteen CLI fixtures passed. In the dual-write example, the existing rules on 0.1.17 migrated two of six records. With explicit equal-value merging in 0.1.18, three migrated. The extra success had two valid values that matched after converting milliseconds to seconds. Conflicting, invalid and inexact values were still blocked. The opted-in rehearsal diagnosed an inexact division explicitly.

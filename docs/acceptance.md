@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.19 publication on 2026-12-06
+
+The release source was `169fa3c10ccc4fd14aec4bf2560ef9807da9acdc`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47605656653)
+passed on Windows and Ubuntu. All 46 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Nineteen CLI fixtures passed. The published 0.1.18 CLI rejected a recipe with several legacy names for a single target field. The same explicit merge recipe in 0.1.19 migrated five of eight records, including alternatives expressed in different units. Conflicting values, inexact division and values outside the target contract were all blocked. Strict mode still rejected a duplicate rename destination.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.19) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.19.zip)
+matched the publisher archive and registry SHA-256 `5d72b5279d0661542879f7c9f7b776e79d19b83cc1f0eb858869810631404260`.
+Registry publication timestamp: 2026-12-06T03:56:36.365303+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer verified both equivalent aliases and a conflicting pair.
+
 ## Mooncakes 0.1.18 publication on 2026-12-06
 
 The release source was `b78efc4f770370e6bb37c8ca4ffe1daf110b1199`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47605233659)
