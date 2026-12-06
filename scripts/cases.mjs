@@ -9,6 +9,20 @@ export function verify({ check, file, fixture }) {
     assert.equal(check({ mode: 'validate', contract: source, record: witness }).valid, true);
     assert.equal(check({ mode: 'validate', contract: target, record: witness }, 1).valid, false);
   }
+  const modeContract = allowed => ({ fields: { mode: { type: 'string', allowed } } });
+  const manyChoices = modeContract([
+    ...Array.from({ length: 30 }, (_, i) => 'node-' + String(i).padStart(2, '0')),
+    'é', '',
+  ]);
+  assert.deepEqual(check({ mode: 'compare', source: modeContract(['é', '']), target: manyChoices }),
+    { compatible: true, findings: [] });
+  const uncommon = modeContract(['é', '', 'é']);
+  const difference = check({ mode: 'compare', source: uncommon, target: manyChoices }, 1);
+  assert.deepEqual(difference.findings, [{
+    field: 'mode', reason: 'narrowed_domain', witness: { mode: 'é' },
+  }]);
+  assert.equal(check({ mode: 'validate', contract: uncommon, record: difference.findings[0].witness }).valid, true);
+  assert.equal(check({ mode: 'validate', contract: manyChoices, record: difference.findings[0].witness }, 1).valid, false);
   const rolling = file('rolling-upgrade', 1);
   assert.equal(rolling.source_to_target.compatible, true);
   assert.equal(rolling.target_to_source.compatible, false);

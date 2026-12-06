@@ -39,6 +39,15 @@ fn difference(source_field : Field, target_field : Field) -> Json? {
   if source is Text(Some(old)) && target is Text(Some(new)) {
     let values = old.sorted
     let allowed = new.sorted
+    // Use the target's existing index when scanning its choices costs more.
+    if values.length() * 4 <= allowed.length() {
+      for value in values {
+        if !new.members.contains(value) {
+          return Some(Json::string(value))
+        }
+      }
+      return None
+    }
     // The parser sorts both lists. Advance the target cursor only once per value.
     let mut j = 0
     for value in values {
