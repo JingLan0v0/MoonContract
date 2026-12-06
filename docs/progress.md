@@ -1,3 +1,8 @@
+# MoonContract 0.1.31
+
+Published on 2026-12-06. In a local Release comparison of 256 records with 384 scalar samples each, median full-preview time changed from 2.333 to 1.423 ms. The timed operation reused parsed input and prepared rules, after 24 warmups and across 21 interleaved batches of 16 runs. Full previews, diagnostics and rejected reports were byte-identical to 0.1.30, including all 256 preserved decimal spellings.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.30
 
 Published on 2026-12-06. For two parsed 64-field contracts in a local Release comparison against 0.1.29, the retained-field median was 3.19 to 1.89 microseconds and the one-narrowing median was 4.29 to 2.34 microseconds. Each comparison was measured after 3,000 warmups and across 21 interleaved batches of 1,500 operations, excluding parsing, serialization, and startup. Nine CLI reports matched byte for byte. Seven source-valid, target-invalid witnesses were replayed independently.
