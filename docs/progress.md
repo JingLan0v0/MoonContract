@@ -1,3 +1,8 @@
+# MoonContract 0.1.30
+
+Published on 2026-12-06. For two parsed 64-field contracts in a local Release comparison against 0.1.29, the retained-field median was 3.19 to 1.89 microseconds and the one-narrowing median was 4.29 to 2.34 microseconds. Each comparison was measured after 3,000 warmups and across 21 interleaved batches of 1,500 operations, excluding parsing, serialization, and startup. Nine CLI reports matched byte for byte. Seven source-valid, target-invalid witnesses were replayed independently.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.29
 
 Published on 2026-12-06. For a local Release comparison of two already parsed 64-field contracts, including 48 integers, median time changed from 5.52 to 4.49 microseconds per comparison after 3,000 warmups and 21 interleaved batches of 1,500 comparisons. This excludes parsing, serialization, and Node startup. The output matched 0.1.28 byte for byte for 144 ordered domain pairs in both directions, and 238 counterexamples were independently checked against both domains.
