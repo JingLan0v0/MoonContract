@@ -170,3 +170,62 @@ test "closed-source projection preserves open-target failures" {
     #|{"ready":false,"passed":0,"total":4,"records":[{"index":0,"outcome":"rename_collision","details":"zone"},{"index":1,"outcome":"inexact_division","details":"secs"},{"index":2,"outcome":"target_rejected","details":[{"field":"secs","reason":"value_outside_domain"},{"field":"absent","reason":"required"}]},{"index":3,"outcome":"target_rejected","details":[{"field":"absent","reason":"required"}]}]}
   assert_eq(report, @contract.parse_json(expected))
 }
+
+///|
+test "prepared target checks keep changed rows and undeclared input fields" {
+  let source_text =
+    #|{"open":true,"fields":{
+    #|"grade":{"type":"int","max":10},"mode":{"type":"string","nullable":true},
+    #|"steps":{"type":"int","max":10}}}
+  let target_text =
+    #|{"open":true,"fields":{
+    #|"grade":{"type":"int","max":2},"mode":{"type":"string"},
+    #|"steps":{"type":"int","max":10},"extra":{"type":"bool"},
+    #|"ready":{"type":"bool","required":true}}}
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(@contract.parse_json(source_text)),
+    @contract.parse_contract(@contract.parse_json(target_text)),
+    @contract.parse_json("{\"scale\":{\"steps\":2}}"),
+  )
+  let records = [
+    "{\"grade\":1,\"mode\":\"ok\",\"ready\":true,\"opaque\":{\"z\":2.500}}", "{\"grade\":7,\"mode\":null,\"extra\":\"bad\"}",
+    "{\"ready\":true,\"steps\":6}", "{\"ready\":true,\"steps\":3}", "{\"ready\":true,\"steps\":\"bad\"}",
+  ].map(text => try! @contract.parse_json(text))
+  for diagnostics in [true, false] {
+    let (result, ready) = plan.run(records, diagnostics~)
+    assert_false(ready)
+    guard result is Object(report) &&
+      report["records"] is Array(rows) &&
+      rows[0] is Object(unchanged) &&
+      rows[1] is Object(new_failures) &&
+      rows[2] is Object(converted_failure) &&
+      rows[3] is Object(converted) &&
+      rows[4] is Object(old_failure) else {
+      fail("expected five migration rows")
+    }
+    assert_eq(unchanged["outcome"], Json::string("ready"))
+    assert_eq(new_failures["outcome"], Json::string("target_rejected"))
+    let errors =
+      #|[{"field":"mode","reason":"value_outside_domain"},
+      #|{"field":"extra","reason":"value_outside_domain"},
+      #|{"field":"grade","reason":"value_outside_domain"},
+      #|{"field":"ready","reason":"required"}]
+    assert_eq(new_failures["details"], @contract.parse_json(errors))
+    assert_eq(converted_failure["outcome"], Json::string("target_rejected"))
+    let changed_error =
+      #|[{"field":"steps","reason":"value_outside_domain"}]
+    assert_eq(converted_failure["details"], @contract.parse_json(changed_error))
+    assert_eq(converted["outcome"], Json::string("ready"))
+    assert_eq(old_failure["outcome"], Json::string("source_rejected"))
+    if diagnostics {
+      assert_eq(unchanged["details"], Json::null())
+      assert_eq(converted["details"], Json::null())
+    } else {
+      assert_eq(unchanged["details"], records[0])
+      assert_eq(
+        converted["details"],
+        @contract.parse_json("{\"ready\":true,\"steps\":6}"),
+      )
+    }
+  }
+}

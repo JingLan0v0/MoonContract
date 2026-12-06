@@ -271,6 +271,41 @@ pub struct Rehearsal {
   priv null_replacement_names : Array[String]
   priv diagnostic_names : Array[String]
   priv complete_source_names : Array[String]?
+  priv unchanged_target : Contract?
+}
+
+///|
+fn unchanged_target_contract(source : Contract, target : Contract) -> Contract? {
+  // For a small target, validating directly avoids extra plan setup.
+  if target.ordered.length() <= 2 {
+    return None
+  }
+  // A closed target still needs the general check if any old key can be unknown.
+  if !target.open &&
+    (
+      source.open ||
+      source.ordered.any(entry => !target.fields.contains(entry.0))
+    ) {
+    return None
+  }
+  let ordered = target.ordered.filter(entry => {
+    let (name, next) = entry
+    match source.fields.get(name) {
+      Some(previous) =>
+        (next.required && !previous.required) ||
+        difference(previous, next) is Some(_)
+      None => source.open || next.required
+    }
+  })
+  if ordered.length() == target.ordered.length() {
+    return None
+  }
+  Some({
+    fields: Map(ordered),
+    ordered,
+    required_fields: ordered.filter(entry => entry.1.required),
+    open: true,
+  })
 }
 
 ///|
@@ -340,6 +375,7 @@ pub fn prepare_rehearsal(
     default_names,
     diagnostic_names,
     complete_source_names,
+    unchanged_target: unchanged_target_contract(source, target),
     affected_names,
     rewrite_fields,
     null_replacement_names,
@@ -455,6 +491,7 @@ fn apply_batch(
     null_replacement_names,
     diagnostic_names,
     complete_source_names,
+    unchanged_target,
   } = plan
   let {
     renames,
@@ -578,7 +615,12 @@ fn apply_batch(
       }
       Json::object(changed)
     }
-    let target_issues = validate(target, updated)
+    let target_issues = if !needs_migration &&
+      unchanged_target is Some(projected) {
+      validate(projected, record)
+    } else {
+      validate(target, updated)
+    }
     if !target_issues.is_empty() {
       return check_entry("target_rejected", i, migration_issues(target_issues))
     }
