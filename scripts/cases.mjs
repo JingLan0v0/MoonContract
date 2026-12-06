@@ -446,6 +446,7 @@ export function verify({ check, file, fixture }) {
   };
   assert.deepEqual(check(wideDiagnostics, 1), sparseReport);
   const widePreview = check({ ...wideDiagnostics, report: 'full' }, 1);
+  assert.deepEqual(widePreview.records[0].details, { ...extras, ttlSeconds: 30, region: 'eu' });
   assert.deepEqual(widePreview.records[1].details, { ...extras, ttlSeconds: 30, region: 'us' });
   assert.deepEqual(widePreview.records.slice(6), sparseFull.records.slice(6));
   const renameExtra = check({

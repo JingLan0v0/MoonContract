@@ -443,11 +443,10 @@ fn apply_batch(
     guard record is Object(original) else {
       abort("validated record must be an object")
     }
-    // Diagnostics can validate the original when the rules cannot change this record.
-    let updated = if !include_values &&
-      !affected_names.any(name => original.contains(name)) &&
-      !default_names.any(name => !original.contains(name)) &&
-      !null_replacement_names.any(name => original.get(name) is Some(Null)) {
+    let needs_migration = affected_names.any(name => original.contains(name)) ||
+      default_names.any(name => !original.contains(name)) ||
+      null_replacement_names.any(name => original.get(name) is Some(Null))
+    let updated = if !include_values && !needs_migration {
       record
     } else {
       let changed : Map[String, Json] = Map([])
@@ -461,52 +460,59 @@ fn apply_batch(
         names.sort()
         names
       }
-      for name in original_names {
-        if drops.contains(name) {
-          continue
-        }
-        let to = renames.get(name).unwrap_or(name)
-        let previous = changed.get(to)
-        if previous is Some(_) && !merge_equal_renames {
-          return check_entry("rename_collision", i, Json::string(to))
-        }
-        let value = original[name]
-        let migrated = if value is Null &&
-          null_replacements.get(to) is Some(replacement) {
-          replacement
-        } else if numbers.get(name) is Some(conversion) &&
-          integer_value(value) is Some(n) {
-          match conversion {
-            // Each operand is bounded by 1,000,000, so the Double product is exact.
-            Multiply(factor) => Json::number(n.to_double() * factor.to_double())
-            Divide(divisor) => {
-              if n % divisor != 0 {
-                return check_entry("inexact_division", i, Json::string(to))
-              }
-              Json::number((n / divisor).to_double())
-            }
+      if needs_migration {
+        for name in original_names {
+          if drops.contains(name) {
+            continue
           }
-        } else {
-          match (value, remaps.get(name)) {
-            (String(label), Some(choices)) =>
-              choices.get(label).unwrap_or(value)
-            _ => value
-          }
-        }
-        if previous is Some(existing) {
-          let field = target.fields[to]
-          if !accepts_value(field, existing) ||
-            !accepts_value(field, migrated) ||
-            existing != migrated {
+          let to = renames.get(name).unwrap_or(name)
+          let previous = changed.get(to)
+          if previous is Some(_) && !merge_equal_renames {
             return check_entry("rename_collision", i, Json::string(to))
           }
-        } else {
-          changed[to] = migrated
+          let value = original[name]
+          let migrated = if value is Null &&
+            null_replacements.get(to) is Some(replacement) {
+            replacement
+          } else if numbers.get(name) is Some(conversion) &&
+            integer_value(value) is Some(n) {
+            match conversion {
+              // Each operand is bounded by 1,000,000, so the Double product is exact.
+              Multiply(factor) =>
+                Json::number(n.to_double() * factor.to_double())
+              Divide(divisor) => {
+                if n % divisor != 0 {
+                  return check_entry("inexact_division", i, Json::string(to))
+                }
+                Json::number((n / divisor).to_double())
+              }
+            }
+          } else {
+            match (value, remaps.get(name)) {
+              (String(label), Some(choices)) =>
+                choices.get(label).unwrap_or(value)
+              _ => value
+            }
+          }
+          if previous is Some(existing) {
+            let field = target.fields[to]
+            if !accepts_value(field, existing) ||
+              !accepts_value(field, migrated) ||
+              existing != migrated {
+              return check_entry("rename_collision", i, Json::string(to))
+            }
+          } else {
+            changed[to] = migrated
+          }
         }
-      }
-      for name in default_names {
-        if !changed.contains(name) {
-          changed[name] = defaults[name]
+        for name in default_names {
+          if !changed.contains(name) {
+            changed[name] = defaults[name]
+          }
+        }
+      } else {
+        for name in original_names {
+          changed[name] = original[name]
         }
       }
       Json::object(changed)
