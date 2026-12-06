@@ -1,0 +1,54 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "open": true,
+    "fields": {
+      "timeoutMillis": {
+        "type": "int"
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "timeout_s": {
+        "type": "int",
+        "required": true,
+        "min": 0,
+        "max": 60
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "timeoutMillis": "timeout_s"
+    },
+    "divide": {
+      "timeoutMillis": 1000
+    },
+    "merge_equal_renames": true
+  },
+  "records": [
+    {
+      "timeoutMillis": 15000
+    },
+    {
+      "timeoutMillis": 30000,
+      "timeout_s": 30
+    },
+    {
+      "timeoutMillis": 30000,
+      "timeout_s": 25
+    },
+    {
+      "timeout_s": 25
+    },
+    {
+      "timeoutMillis": 30500,
+      "timeout_s": 30
+    },
+    {
+      "timeoutMillis": 90000,
+      "timeout_s": 90
+    }
+  ]
+}

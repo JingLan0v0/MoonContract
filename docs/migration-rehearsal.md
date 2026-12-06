@@ -17,12 +17,17 @@
 | `rehearse-reused-field-name.json` | 将 `service` 改名为 `service_name`，同时显式退役同名旧值 | 2/5 就绪。缺少主字段的记录仍被目标契约拦截。 |
 | `rehearse-open-drop.json` | 从允许额外字段的旧配置显式移除 `legacyTrace`，再校验关闭额外字段的新契约 | 3/5 就绪。未列入规则的 `owner` 仍由新契约拦截。 |
 | `rehearse-open-rename.json` | 把旧配置中的额外字段 `datacenter` 迁移到新契约声明的 `region` | 2/6 就绪。未知地区、目标同名值、非法旧 ID 和非字符串值均被报告。 |
+| `rehearse-dual-write.json` | 对滚动升级期间同时写出的旧字段和新字段做一致性检查 | 3/6 就绪。只合并换算后一致且符合新契约的值。 |
 
 从仓库根目录构建 `moon build cmd/main --target js --release --deny-warn`，再运行 `node _build/js/release/build/cmd/main/main.js examples/rehearse-blocked.json`。生产接入可用退出码阻断部署，并按报告的零起始记录索引定位原配置。
 
 请求由 `source`、`target`、`migration` 和 `records` 构成。每批最多 256 条。迁移在副本上执行字段改名、显式移除和补默认值，再逐条校验。可选的 `drop` 数组最多 64 项，可填写旧契约声明的退役字段。旧契约设置 `open: true` 时，也可以逐个填写要移除的额外字段名。目标契约已经移除该字段，或该名称由另一源字段通过 `rename` 接管。例如 `"rename": {"service": "service_name"}, "drop": ["service_name"]` 会移除旧标签，再保留主字段改名后的值。同一字段不能同时用于改名和移除。旧记录先通过校验，缺席的可选退役字段无需处理。已有值不会被默认值覆盖，未列入规则的额外字段仍会留给新契约校验。
 
 旧契约设置 `open: true` 时，`rename` 也可以指定额外字段作为来源。目标名称必须由新契约声明。已有的两个值如果写入同一目标字段，记录仍会报告改名冲突。数值换算和字符串映射仍要求声明源字段，直接改名后的值由目标契约校验。
+
+## 演练滚动升级中的双写
+
+新旧字段并存时，默认报告改名冲突。可显式设置 `"merge_equal_renames": true`，让同一目标字段的两个值在改名、换算或映射后校验一致时合并。两个值都必须符合目标字段契约，任一值不同或不合法时仍报告失败。
 
 ## 迁移字符串选项
 

@@ -330,8 +330,40 @@ export function verify({ check, file, fixture }) {
     /cannot drop and rename the same field/);
   assert.match(check({ ...openRename, migration: { ...openRename.migration, remap: { datacenter: { cn: 'edge' } } } }, 2),
     /remap must name a retained or renamed source field/);
+  const dualWrite = fixture('rehearse-dual-write');
+  const reconciled = file('rehearse-dual-write', 1);
+  assert.deepEqual([reconciled.passed, reconciled.total], [3, 6]);
+  assert.deepEqual(reconciled.records.map(row => [row.outcome, row.details]), [
+    ['ready', { timeout_s: 15 }],
+    ['ready', { timeout_s: 30 }],
+    ['rename_collision', 'timeout_s'],
+    ['ready', { timeout_s: 25 }],
+    ['inexact_division', 'timeout_s'],
+    ['rename_collision', 'timeout_s'],
+  ]);
+  const strictMigration = { ...dualWrite.migration };
+  delete strictMigration.merge_equal_renames;
+  const strictDualWrite = check({ ...dualWrite, migration: strictMigration }, 1);
+  assert.equal(strictDualWrite.passed, 2);
+  assert.equal(strictDualWrite.records[1].outcome, 'rename_collision');
+  assert.deepEqual(check({ ...dualWrite, migration: {
+    ...strictMigration, merge_equal_renames: false,
+  } }, 1), strictDualWrite);
+  assert.match(check({ ...dualWrite, migration: {
+    ...strictMigration, merge_equal_renames: 'true',
+  } }, 2), /merge_equal_renames must be boolean/);
+  const targetFirst = {
+    mode: 'rehearse',
+    source: { open: true, fields: { zl: { type: 'string', allowed: ['old'] } } },
+    target: { fields: { a: { type: 'string', allowed: ['new'] } } },
+    migration: { rename: { zl: 'a' }, remap: { zl: { old: 'new' } }, merge_equal_renames: true },
+    records: [{ a: 'new', zl: 'old' }],
+  };
+  assert.deepEqual(check(targetFirst).records[0].details, { a: 'new' });
+  const wrongType = check({ ...dualWrite, records: [{ timeoutMillis: 30000, timeout_s: '30' }] }, 1);
+  assert.equal(wrongType.records[0].outcome, 'rename_collision');
   return {
-    fixtureFiles: 17, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
+    fixtureFiles: 18, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
     openRecordFindings: open.findings.length,
   };
 }

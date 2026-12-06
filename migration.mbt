@@ -18,6 +18,7 @@ priv enum NumberConversion {
 ///|
 priv struct Migration {
   renames : Map[String, String]
+  merge_equal_renames : Bool
   defaults : Map[String, Json]
   null_replacements : Map[String, Json]
   drops : Map[String, Bool]
@@ -123,8 +124,12 @@ fn read_migration(
 ) -> Migration raise ContractError {
   let spec = object(raw, "migration")
   keys(spec, [
-    "rename", "defaults", "drop", "remap", "scale", "divide", "replace_null",
+    "rename", "defaults", "drop", "remap", "scale", "divide", "replace_null", "merge_equal_renames",
   ])
+  let merge_equal_renames = boolean_option(
+    spec.get("merge_equal_renames"),
+    "merge_equal_renames",
+  )
   let renames = optional_object(spec.get("rename"), "rename")
   let defaults = optional_object(spec.get("defaults"), "defaults")
   if renames.length() > 64 || defaults.length() > 64 {
@@ -221,6 +226,7 @@ fn read_migration(
   }
   {
     renames: moves,
+    merge_equal_renames,
     defaults: defaults.copy(),
     null_replacements: null_replacements.copy(),
     drops,
@@ -369,7 +375,15 @@ fn apply_batch(
   include_values : Bool,
 ) -> (Json, Bool) {
   let { source, target, rules, default_names, } = plan
-  let { renames, defaults, null_replacements, drops, remaps, numbers, } = rules
+  let {
+    renames,
+    merge_equal_renames,
+    defaults,
+    null_replacements,
+    drops,
+    remaps,
+    numbers,
+  } = rules
   let mut passed = 0
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
@@ -390,11 +404,12 @@ fn apply_batch(
         continue
       }
       let to = renames.get(name).unwrap_or(name)
-      if changed.contains(to) {
+      let previous = changed.get(to)
+      if previous is Some(_) && !merge_equal_renames {
         return check_entry("rename_collision", i, Json::string(to))
       }
       let value = original[name]
-      changed[to] = if value is Null &&
+      let migrated = if value is Null &&
         null_replacements.get(to) is Some(replacement) {
         replacement
       } else if numbers.get(name) is Some(conversion) &&
@@ -414,6 +429,16 @@ fn apply_batch(
           (String(label), Some(choices)) => choices.get(label).unwrap_or(value)
           _ => value
         }
+      }
+      if previous is Some(existing) {
+        let field = target.fields[to]
+        if !accepts_value(field, existing) ||
+          !accepts_value(field, migrated) ||
+          existing != migrated {
+          return check_entry("rename_collision", i, Json::string(to))
+        }
+      } else {
+        changed[to] = migrated
       }
     }
     for name in default_names {
