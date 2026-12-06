@@ -270,6 +270,7 @@ pub struct Rehearsal {
   priv rewrite_fields : Map[String, Bool]
   priv null_replacement_names : Array[String]
   priv diagnostic_names : Array[String]
+  priv complete_source_names : Array[String]?
 }
 
 ///|
@@ -322,12 +323,18 @@ pub fn prepare_rehearsal(
   } else {
     []
   }
+  let complete_source_names = if source.open {
+    None
+  } else {
+    Some(source.ordered.map(entry => entry.0))
+  }
   {
     source,
     target,
     rules,
     default_names,
     diagnostic_names,
+    complete_source_names,
     affected_names,
     rewrite_fields,
     null_replacement_names,
@@ -442,6 +449,7 @@ fn apply_batch(
     rewrite_fields,
     null_replacement_names,
     diagnostic_names,
+    complete_source_names,
   } = plan
   let {
     renames,
@@ -478,6 +486,10 @@ fn apply_batch(
         target.open &&
         diagnostic_names.length() < original.length() {
         diagnostic_names.filter(name => original.contains(name))
+      } else if complete_source_names is Some(names) &&
+        names.length() == original.length() {
+        // A validated closed record with this count has every declared field.
+        names
       } else {
         let names = original.keys().to_array()
         names.sort()

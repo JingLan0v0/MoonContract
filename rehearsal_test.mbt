@@ -114,3 +114,34 @@ test "integer conversion relies on validated source values" {
   assert_eq(nullable["details"], @contract.parse_json("{\"seconds\":null}"))
   assert_eq(missing["details"], @contract.parse_json("{}"))
 }
+
+///|
+test "complete closed records reuse names in the same report order" {
+  let raw =
+    #|{"fields":{"aa":{"type":"int"},"b":{"type":"int"},"é":{"type":"int"},"漢字":{"type":"int"}}}
+  let schema = @contract.parse_contract(@contract.parse_json(raw))
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let rows = [
+    "{\"漢字\":8,\"é\":3,\"aa\":6,\"b\":2}", "{\"漢字\":8,\"aa\":6,\"b\":2}",
+    "{\"漢字\":8,\"aa\":6,\"b\":2,\"extra\":4}",
+  ].map(raw => try! @contract.parse_json(raw))
+  let (result, ready) = plan.run(rows)
+  assert_false(ready)
+  guard result is Object(summary) &&
+    summary["records"] is Array(found) &&
+    found[0] is Object(complete) &&
+    found[1] is Object(partial) &&
+    found[2] is Object(rejected) else {
+    fail("expected complete, partial, and rejected records")
+  }
+  assert_eq(
+    complete["details"].stringify(),
+    "{\"b\":2,\"é\":3,\"aa\":6,\"漢字\":8}",
+  )
+  assert_eq(partial["details"].stringify(), "{\"b\":2,\"aa\":6,\"漢字\":8}")
+  assert_eq(rejected["outcome"], Json::string("source_rejected"))
+}
