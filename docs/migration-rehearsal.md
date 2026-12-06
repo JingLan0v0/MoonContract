@@ -14,10 +14,11 @@
 | `rehearse-nullable.json` | 区分缓存超时的显式禁用、数值和缺省值 | 3/5 就绪。`null` 保留，30,000 ms 换成 30 s，缺席项填 15 s。 |
 | `rehearse-replace-null.json` | 收紧重试延时字段的契约，将旧空值改成目标单位的 10 s | 4/6 就绪。缺席项仍填 15 s，数值项仍按原单位换算。 |
 | `rehearse-null-choice.json` | 将旧告警路由的 `inherit` 转成继承团队策略的 `null` | 5/6 就绪。已有的空值仍按 `replace_null` 处理，未转换的旧 `sms` 被目标契约拒绝。 |
+| `rehearse-reused-field-name.json` | 将 `service` 改名为 `service_name`，同时显式退役同名旧值 | 2/5 就绪。缺少主字段的记录仍被目标契约拦截。 |
 
 从仓库根目录构建 `moon build cmd/main --target js --release --deny-warn`，再运行 `node _build/js/release/build/cmd/main/main.js examples/rehearse-blocked.json`。生产接入可用退出码阻断部署，并按报告的零起始记录索引定位原配置。
 
-请求由 `source`、`target`、`migration` 和 `records` 构成。每批最多 256 条。迁移在副本上执行字段改名、显式移除和补默认值，再逐条校验。可选的 `drop` 数组最多 64 项，只允许填写旧契约声明且新契约已移除的字段。同一字段不能同时用于改名和移除。旧记录先通过校验，缺席的可选退役字段无需处理。已有值不会被默认值覆盖，未列入规则的额外字段仍会留给新契约校验。
+请求由 `source`、`target`、`migration` 和 `records` 构成。每批最多 256 条。迁移在副本上执行字段改名、显式移除和补默认值，再逐条校验。可选的 `drop` 数组最多 64 项，只允许填写旧契约声明的退役字段。目标契约已经移除该字段，或该名称由另一源字段通过 `rename` 接管。例如 `"rename": {"service": "service_name"}, "drop": ["service_name"]` 会移除旧标签，再保留主字段改名后的值。同一字段不能同时用于改名和移除。旧记录先通过校验，缺席的可选退役字段无需处理。已有值不会被默认值覆盖，未列入规则的额外字段仍会留给新契约校验。
 
 ## 迁移字符串选项
 

@@ -1,0 +1,46 @@
+{
+  "mode": "rehearse",
+  "source": {
+    "fields": {
+      "service": {
+        "type": "string"
+      },
+      "service_name": {
+        "type": "string"
+      }
+    }
+  },
+  "target": {
+    "fields": {
+      "service_name": {
+        "type": "string",
+        "required": true
+      }
+    }
+  },
+  "migration": {
+    "rename": {
+      "service": "service_name"
+    },
+    "drop": [
+      "service_name"
+    ]
+  },
+  "records": [
+    {
+      "service": "api",
+      "service_name": "old-label"
+    },
+    {
+      "service": "worker"
+    },
+    {
+      "service_name": "old-label"
+    },
+    {},
+    {
+      "service": "api",
+      "service_name": 3
+    }
+  ]
+}

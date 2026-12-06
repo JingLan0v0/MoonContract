@@ -261,8 +261,32 @@ export function verify({ check, file, fixture }) {
     check({ ...routeRecipe, target: unrestrictedRoute, records: [{ route: 'inherit' }] }).records[0].details,
     { delivery_route: null },
   );
+  const reused = fixture('rehearse-reused-field-name');
+  const reusedReport = file('rehearse-reused-field-name', 1);
+  assert.deepEqual([reusedReport.passed, reusedReport.total], [2, 5]);
+  assert.deepEqual(reusedReport.records.map(row => [row.outcome, row.details]), [
+    ['ready', { service_name: 'api' }],
+    ['ready', { service_name: 'worker' }],
+    ['target_rejected', [{ field: 'service_name', reason: 'required' }]],
+    ['target_rejected', [{ field: 'service_name', reason: 'required' }]],
+    ['source_rejected', [{ field: 'service_name', reason: 'value_outside_domain' }]],
+  ]);
+  const collision = check({ ...reused, migration: { rename: reused.migration.rename } }, 1);
+  assert.equal(collision.records[0].outcome, 'rename_collision');
+  assert.match(check({ ...reused, migration: { drop: ['service_name'] } }, 2),
+    /drop must name a retired source field/);
+  const alsoRenamed = {
+    ...reused,
+    target: { fields: { ...reused.target.fields, previous_name: { type: 'string' } } },
+    migration: { ...reused.migration, rename: { service: 'service_name', service_name: 'previous_name' } },
+  };
+  assert.match(check(alsoRenamed, 2), /cannot drop and rename the same field/);
+  assert.deepEqual(check({ ...reused,
+    migration: { ...reused.migration, defaults: { service_name: 'fallback' } },
+    records: [{ service_name: 'stale' }],
+  }).records[0].details, { service_name: 'fallback' });
   return {
-    fixtureFiles: 14, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
+    fixtureFiles: 15, replayedWitnesses: breaking.findings.length + narrowing.length + unrestricted.length,
     openRecordFindings: open.findings.length,
   };
 }
