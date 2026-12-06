@@ -465,6 +465,7 @@ fn apply_batch(
     remaps,
     numbers,
   } = rules
+  let has_renames = !renames.is_empty()
   let mut passed = 0
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
@@ -485,7 +486,6 @@ fn apply_batch(
     let updated = if !include_values && !needs_migration {
       record
     } else {
-      let changed : Map[String, Json] = Map([])
       // A validated closed record with this count has every declared field.
       let complete_order = complete_source_names.filter(names => {
         names.length() == original.length()
@@ -506,6 +506,9 @@ fn apply_batch(
         names.sort()
         names
       }
+      // Use a conservative hint when active rules can drop fields.
+      let capacity = (original_names.length() - drops.length()).max(0)
+      let changed : Map[String, Json] = Map([], capacity~)
       if needs_migration {
         let skip_unrelated = rewrite_fields.length() <
           original_names.length() / 2
@@ -517,8 +520,13 @@ fn apply_batch(
           if drops.contains(name) {
             continue
           }
-          let to = renames.get(name).unwrap_or(name)
-          let previous = changed.get(to)
+          let to = if has_renames {
+            renames.get(name).unwrap_or(name)
+          } else {
+            name
+          }
+          // Only renames can send two original keys to the same destination.
+          let previous = if has_renames { changed.get(to) } else { None }
           if previous is Some(_) && !merge_equal_renames {
             return check_entry("rename_collision", i, Json::string(to))
           }
