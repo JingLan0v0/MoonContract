@@ -38,6 +38,18 @@ test "enum validation is exact for empty, Unicode and differently cased strings"
     )
     assert_eq(faults.map(f => f.reason), ["value_outside_domain"])
   }
+
+  let duplicate =
+    #|{"fields":{"mode":{"type":"string","allowed":["é","🐟","e\u0301","\u00e9"]}}}
+  let message = try {
+    let _ = @contract.parse_contract(@contract.parse_json(duplicate))
+    ""
+  } catch {
+    @contract.ContractError(message) => message
+  }
+  assert_eq(
+    message, "mode: allowed strings must be unique and at most 128 UTF-16 units",
+  )
 }
 
 ///|

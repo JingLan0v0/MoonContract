@@ -104,18 +104,22 @@ fn enum_values(value : Json?) -> EnumValues? raise ContractError {
   guard raw is Array(values) && values.length() >= 1 && values.length() <= 32 else {
     raise ContractError("allowed must contain 1..32 strings")
   }
-  let sorted : Array[String] = []
-  let members : Map[String, Bool] = Map([])
-  for value in values {
-    guard value is String(s) && s.length() <= 128 && !members.contains(s) else {
-      raise ContractError(
-        "allowed strings must be unique and at most 128 UTF-16 units",
-      )
+  let invalid = "allowed strings must be unique and at most 128 UTF-16 units"
+  let sorted = values.map(value => {
+    guard value is String(s) && s.length() <= 128 else {
+      raise ContractError(invalid)
     }
-    sorted.push(s)
-    members[s] = true
-  }
+    s
+  })
   sorted.sort()
+  let members : Map[String, Bool] = Map([], capacity=sorted.length())
+  for i, name in sorted {
+    // The existing sort makes equal choices adjacent.
+    if i > 0 && name == sorted[i - 1] {
+      raise ContractError(invalid)
+    }
+    members[name] = true
+  }
   Some({ sorted, members, })
 }
 
@@ -187,7 +191,7 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
     declarations.length() <= 64 else {
     raise ContractError("fields must be an object containing at most 64 fields")
   }
-  let fields : Map[String, Field] = Map([])
+  let fields : Map[String, Field] = Map([], capacity=declarations.length())
   let names : Array[String] = []
   for name in declarations.keys() {
     if name.length() == 0 || name.length() > 64 {
