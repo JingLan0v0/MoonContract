@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.23 publication on 2026-12-06
+
+The release source was `4c805a4af47a95cbdb6e193933fdd39c2a4c7c20`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47609594471)
+passed on Windows and Ubuntu. All 48 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+The full migration preview now reuses its owned top-level record map and copies nested objects and arrays only as needed for ownership. For a local batch of 256 migrated records with 96 scalar extras and one nested extra each, Release execution median fell from 17.00 ms to 15.77 ms across 15 interleaved batches of eight runs. Measurement excluded JSON parsing, serialization, and Node startup. Complete previews and diagnostic reports matched 0.1.22 byte for byte.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.23) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.23.zip)
+matched the publisher archive and registry SHA-256 `709133d933bfa47c99963fe99d20be7a757ebd5920d6155192a2d6fc0a25e889`.
+Registry publication timestamp: 2026-12-06T04:44:31.990314+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer edited both top-level and nested preview values and verified that input and sibling preview remained independent.
+
 ## Mooncakes 0.1.22 publication on 2026-12-06
 
 The release source was `44b8c8ec68a9e8835446cae1ae89a215174fd476`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47608831517)

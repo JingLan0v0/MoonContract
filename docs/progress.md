@@ -1,3 +1,8 @@
+# MoonContract 0.1.23
+
+Published on 2026-12-06. The full migration preview now reuses its owned top-level record map and copies nested objects and arrays only as needed for ownership. For a local batch of 256 migrated records with 96 scalar extras and one nested extra each, Release execution median fell from 17.00 ms to 15.77 ms across 15 interleaved batches of eight runs. Measurement excluded JSON parsing, serialization, and Node startup. Complete previews and diagnostic reports matched 0.1.22 byte for byte.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.22
 
 Published on 2026-12-06. Twenty-one CLI fixtures and the wide-record regressions passed. In a diagnostic batch of 256 records with 96 additional fields each, all requiring a migration, Release execution median fell from 12.94 ms to 0.40 ms. The timing used 15 interleaved batches of eight runs and excluded Node startup and JSON parsing. Successful and rejected diagnostics and complete preview output remained byte-identical to 0.1.21.
