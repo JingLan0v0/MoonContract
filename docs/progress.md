@@ -1,3 +1,8 @@
+# MoonContract 0.1.26
+
+Published on 2026-12-06. On a local full preview batch of 256 wide records, with 16 needing migration, Release execution median fell from 14.13 ms to 10.31 ms across 15 interleaved batches of eight runs, excluding JSON parsing, serialization and Node startup. Full previews and both successful and failing diagnostics were byte-identical to 0.1.25.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.25
 
 Published on 2026-12-06. In a local comparison of two prepared contracts with 64 enum fields, each expanding from two options to 32, comparison median fell from 0.047 ms to 0.017 ms. The timer measured only the comparison after contracts were prepared. Sixteen CLI comparison fixtures were byte-identical to 0.1.24, and the generated witnesses were revalidated against both contracts.
