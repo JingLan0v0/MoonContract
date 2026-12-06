@@ -1,3 +1,8 @@
+# MoonContract 0.1.39
+
+Published on 2026-12-06. Local Release measurements reused prepared plans and parsed records. The 256-record case used 64 fields, including 32 renamed fields, mixed booleans, integers and strings, and integer and string conversions. The full preview median was 4.858 to 4.403 ms and diagnostics 5.092 to 4.629 ms. The eight-field diagnostic control was 0.887 to 0.859 ms. Each comparison used 40 warmups and 25 interleaved batches of 20 runs. All eight reports matched 0.1.38, including explicit, mapped and defaulted null values, conflicts, inexact division, and source and target rejections.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.38
 
 Published on 2026-12-06. A local Release comparison used prepared rules and parsed records for a batch of 256 closed records. The source and open target each declared 64 fields, with eight relevant source inputs. Diagnostic median was 3.883 to 1.552 ms for complete records and 8.852 to 1.727 ms for records missing two optional fields. The full preview control was 4.219 to 4.307 ms. Each comparison used 30 warmups and 21 interleaved batches of 14 runs. All 12 reports matched 0.1.37, including collisions, inexact division, missing fields, invalid domains, default values and present open-source extra fields.
