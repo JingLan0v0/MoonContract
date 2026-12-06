@@ -1,3 +1,8 @@
+# MoonContract 0.1.15
+
+Published on 2026-12-06. Sixteen CLI fixtures passed. Version 0.1.14 rejected retiring an undeclared field when the source contract was open. With the same manifest, 0.1.15 retired only the named field and migrated three of five records. An unrelated extra field and an invalid source ID remained visible as violations.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.14
 
 Published on 2026-12-06. Fifteen CLI fixtures passed. Version 0.1.13 rejected the explicit retirement rule for a reused name. The same manifest in 0.1.14 migrated two of five records, using the canonical source value. The missing canonical field remained a target error and invalid legacy data remained a source error.

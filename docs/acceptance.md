@@ -1,5 +1,19 @@
 # Verification evidence
 
+## Mooncakes 0.1.15 publication on 2026-12-06
+
+The release source was `a238d4ed10e4d79c23592b30715e2465f22f68a1`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47602963165)
+passed on Windows and Ubuntu. All 43 files in the local archive matched
+the Git source. The full verification passed after clean extraction.
+
+Sixteen CLI fixtures passed. Version 0.1.14 rejected retiring an undeclared field when the source contract was open. With the same manifest, 0.1.15 retired only the named field and migrated three of five records. An unrelated extra field and an invalid source ID remained visible as violations.
+
+The [public Mooncakes version](https://mooncakes.io/docs/JingLan0v0/contract@0.1.15) and [download](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.15.zip)
+matched the publisher archive and registry SHA-256 `19978bf405e0ab677105ed25e796bdd62d187e0c12d081670e734d7b35fa8d6d`.
+Registry publication timestamp: 2026-12-06T03:23:47.351039+00:00.
+A fresh anonymous install passed in Debug and Release and matched every ZIP file.
+The installed consumer verified the named removal and the retained target error for an unlisted extra.
+
 ## Mooncakes 0.1.14 publication on 2026-12-06
 
 The release source was `5032e57fc98f4e2957ce7fd876f4862c4ac10e14`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47602417533)
