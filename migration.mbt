@@ -380,7 +380,7 @@ fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
 ///|
 priv enum PreviewContainer {
   PreviewObject(Map[String, Json], Map[String, Json])
-  PreviewArray(Array[Json], Array[Json])
+  PreviewArray(Array[Json])
 }
 
 ///|
@@ -395,8 +395,8 @@ fn detach_preview_fields(fields : Map[String, Json]) -> Unit {
         Json::object(target)
       }
       Array(source) => {
-        let target : Array[Json] = []
-        pending.push(PreviewArray(source, target))
+        let target = source.copy()
+        pending.push(PreviewArray(target))
         Json::array(target)
       }
       _ => value
@@ -415,9 +415,13 @@ fn detach_preview_fields(fields : Map[String, Json]) -> Unit {
         for name, child in source {
           target[name] = copy_node(child)
         }
-      PreviewArray(source, target) =>
-        for child in source {
-          target.push(copy_node(child))
+      PreviewArray(target) =>
+        // The array copy already owns its slots. Detach only container elements.
+        for i, child in target {
+          match child {
+            Object(_) | Array(_) => target[i] = copy_node(child)
+            _ => ()
+          }
         }
     }
   }

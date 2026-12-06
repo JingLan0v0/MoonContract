@@ -42,7 +42,7 @@ test "prepared rehearsal can be reused and retains its validated defaults" {
 ///|
 test "a rehearsal preview owns its nested JSON values" {
   let raw =
-    #|{"metadata":{"rules":[{"label":"original"}]}}
+    #|{"metadata":{"rules":[{"label":"original"},2.500,[true]]}}
   let schema = @contract.parse_contract(
     @contract.parse_json("{\"open\":true,\"fields\":{}}"),
   )
@@ -62,10 +62,14 @@ test "a rehearsal preview owns its nested JSON values" {
     first["details"] is Object(preview) &&
     preview["metadata"] is Object(metadata) &&
     metadata["rules"] is Array(rules) &&
-    rules[0] is Object(rule) else {
+    rules[0] is Object(rule) &&
+    rules[2] is Array(nested) else {
     fail("expected nested preview values")
   }
+  assert_eq(rules[1].stringify(), "2.500")
   rule["label"] = Json::string("preview")
+  rules[1] = Json::null()
+  nested[0] = Json::boolean(false)
   rules.push(Json::null())
   preview["local_only"] = Json::boolean(true)
   assert_eq(input, expected)
