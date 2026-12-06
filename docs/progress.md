@@ -1,3 +1,8 @@
+# MoonContract 0.1.36
+
+Published on 2026-12-06. A local Release comparison reused parsed records and prepared plans for a batch of 256 records with 32 integer unit conversions per record. Full preview median changed from 2.688 to 2.665 ms and diagnostics from 2.700 to 2.663 ms. Each comparison used 30 warmups and 21 interleaved batches of 14 runs. Full and diagnostic reports matched 0.1.35 byte for byte, including negative values, negative zero, null pass-through and replacement, missing fields, inexact division, target range violations and rejected source spellings.
+See [acceptance evidence](acceptance.md) for the tested source and install.
+
 # MoonContract 0.1.35
 
 Published on 2026-12-06. A local Release comparison measured contract compilation from already parsed JSON. Median time for 64 mixed fields was 51.602 to 45.569 microseconds, for 64 boolean fields it was 35.608 to 32.345, and the two-field control was 1.217 to 0.982. Each comparison used 1,000 warmups and 21 interleaved batches of 500 operations. All 20 CLI cases matched 0.1.34 byte for byte, including 14 malformed contracts that checked diagnostic precedence.
