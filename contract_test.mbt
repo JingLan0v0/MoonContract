@@ -63,3 +63,20 @@ test "non-nullable flags accept only JSON booleans" {
     ["unknown_field"],
   )
 }
+
+///|
+test "closed records with surplus keys preserve diagnostic order" {
+  let raw =
+    #|{"fields":{"port":{"type":"int","required":true},"enabled":{"type":"bool"},"mode":{"type":"string"},"note":{"type":"string"},"new":{"type":"bool"},"version":{"type":"int"}}}
+  let input =
+    #|{"unknown":3,"aa":2,"enabled":1,"mode":"safe","note":"note","new":false,"version":4,"z":1}
+  let schema = @contract.parse_contract(@contract.parse_json(raw))
+  let issues = @contract.validate(schema, @contract.parse_json(input))
+  assert_eq(issues.map(fault => (fault.field, fault.reason)), [
+    ("port", "required"),
+    ("enabled", "value_outside_domain"),
+    ("z", "unknown_field"),
+    ("aa", "unknown_field"),
+    ("unknown", "unknown_field"),
+  ])
+}

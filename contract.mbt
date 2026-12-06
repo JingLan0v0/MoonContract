@@ -217,7 +217,7 @@ pub(all) struct Violation {
 }
 
 ///|
-fn validate_sparse_record(
+fn validate_record_fields(
   contract : Contract,
   values : Map[String, Json],
 ) -> Array[Violation] {
@@ -250,10 +250,14 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   guard record is Object(values) else {
     return [{ field: "", reason: "record_must_be_object", }]
   }
-  // Visit the record and required fields when they are far fewer than the schema.
-  if values.length() <=
-    contract.ordered.length() / 2 - contract.required_fields.length() {
-    return validate_sparse_record(contract, values)
+  let declared = contract.ordered.length()
+  let required = contract.required_fields.length()
+  let count = values.length()
+  // More keys than declarations guarantee an extra field in a closed record.
+  // Scan record fields directly when that avoids walking the full schema.
+  if count <= declared / 2 - required ||
+    (!contract.open && count > declared && required <= declared / 2) {
+    return validate_record_fields(contract, values)
   }
   let violations : Array[Violation] = []
   let mut known = 0
