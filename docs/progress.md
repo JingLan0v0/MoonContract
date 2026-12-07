@@ -1,3 +1,8 @@
+# MoonContract 0.1.45
+
+Published on 2026-12-07. Wide nested objects with compact tables reuse their key structure in complete rehearsal previews. Nested arrays and objects are still detached from the input, and the original order, exact numeric spellings and diagnostics are retained.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.44
 
 Published on 2026-12-06. Wide, complete closed records already in preview order can be copied without rebuilding their maps. The Release comparison used 256 parsed records with 64 fields. Ordered previews were 2.144 to 1.858 ms and ordered long-key previews were 9.533 to 4.770 ms. Reverse-order and last-two-swapped controls were 2.941 to 2.984 and 2.085 to 2.311 ms. Small and nested open controls were 0.262 to 0.279 and 3.072 to 3.120 ms. Changed previews and diagnostics were 3.339 to 3.417 and 0.933 to 0.912 ms. Measurements used already parsed records and prepared plans, with 30 warmups and 21 alternating batches of 16 runs. All 18 reports matched 0.1.43, including mixed-length Unicode keys.

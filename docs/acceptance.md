@@ -1,5 +1,13 @@
 # Verification evidence
 
+## Mooncakes 0.1.45 publication on 2026-12-07
+
+Wide nested objects with compact tables reuse their key structure in complete rehearsal previews. Nested arrays and objects are still detached from the input, and the original order, exact numeric spellings and diagnostics are retained.
+
+The release source `7f3271ff002f111f84c052205c2777274518d5ee` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/47756491258).
+The verified [48-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.45.zip) matches the public [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.45)
+and registry SHA-256 `6a669b9054b94b99616cf5ae8f71370b709df8356172e223ed2c3ac6ea7eba51`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.44 publication on 2026-12-06
 
 The release source was `24f51d858cb0d3dc06775a7217c335c577d64d0a`. Its [GitHub Actions run](https://github.com/JingLan0v0/MoonContract/actions/runs/47632994151)
