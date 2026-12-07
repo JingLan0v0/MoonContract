@@ -1,5 +1,13 @@
 # Verification evidence
 
+## Mooncakes 0.1.46 publication on 2026-12-07
+
+Contract comparison reuses fields at matching sorted positions and reserves the required witness fields in one allocation. All 30 aligned-schema report comparisons and witness replays matched 0.1.45.
+
+The release source `6633658dc0006327c77b965a1c8c4fc0f16cebac` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/47782461853).
+The verified [48-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.46.zip) matches the public [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.46)
+and registry SHA-256 `804b2cf3968f9d397a692a17c238d105f737dc4c02d7f72d6e23d82e10979321`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.45 publication on 2026-12-07
 
 Wide nested objects with compact tables reuse their key structure in complete rehearsal previews. Nested arrays and objects are still detached from the input, and the original order, exact numeric spellings and diagnostics are retained.

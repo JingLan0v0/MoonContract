@@ -1,3 +1,8 @@
+# MoonContract 0.1.46
+
+Published on 2026-12-07. Contract comparison reuses fields at matching sorted positions and reserves the required witness fields in one allocation. All 30 aligned-schema report comparisons and witness replays matched 0.1.45.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.45
 
 Published on 2026-12-07. Wide nested objects with compact tables reuse their key structure in complete rehearsal previews. Nested arrays and objects are still detached from the input, and the original order, exact numeric spellings and diagnostics are retained.
