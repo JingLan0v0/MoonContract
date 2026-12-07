@@ -48,6 +48,14 @@ test "a rehearsal preview owns its nested JSON values" {
   )
   let input = @contract.parse_json(raw)
   let expected = @contract.parse_json(raw)
+  for value in [input, expected] {
+    guard value is Object(row) && row["metadata"] is Object(metadata) else {
+      fail("expected nested metadata")
+    }
+    for i in 0..<32 {
+      metadata["setting_" + i.to_string()] = Json::number(i.to_double())
+    }
+  }
   let plan = @contract.prepare_rehearsal(
     schema,
     schema,

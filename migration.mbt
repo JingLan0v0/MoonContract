@@ -428,6 +428,7 @@ fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
 ///|
 priv enum PreviewContainer {
   PreviewObject(Map[String, Json], Map[String, Json])
+  PreviewCopiedObject(Map[String, Json])
   PreviewArray(Array[Json])
 }
 
@@ -437,6 +438,12 @@ fn detach_preview_fields(fields : Map[String, Json]) -> Unit {
   let pending : Array[PreviewContainer] = []
   let copy_node = fn(value : Json) -> Json {
     match value {
+      Object(source) if source.length() >= 16 &&
+        source.capacity() / 4 <= source.length() => {
+        let target = source.copy()
+        pending.push(PreviewCopiedObject(target))
+        Json::object(target)
+      }
       Object(source) => {
         let target : Map[String, Json] = Map([], capacity=source.length())
         pending.push(PreviewObject(source, target))
@@ -450,19 +457,22 @@ fn detach_preview_fields(fields : Map[String, Json]) -> Unit {
       _ => value
     }
   }
-  // The record map is already owned by this preview. Replace only child containers.
-  for name, value in fields {
-    match value {
-      Object(_) | Array(_) => fields[name] = copy_node(value)
-      _ => ()
+  let detach_children = fn(object : Map[String, Json]) {
+    for name, value in object {
+      match value {
+        Object(_) | Array(_) => object[name] = copy_node(value)
+        _ => ()
+      }
     }
   }
+  detach_children(fields)
   while pending.pop() is Some(container) {
     match container {
       PreviewObject(source, target) =>
         for name, child in source {
           target[name] = copy_node(child)
         }
+      PreviewCopiedObject(target) => detach_children(target)
       PreviewArray(target) =>
         // The array copy already owns its slots. Detach only container elements.
         for i, child in target {
