@@ -80,7 +80,10 @@ fn difference(source_field : Field, target_field : Field) -> Json? {
 
 ///|
 fn required_record(source : Contract) -> Map[String, Json] {
-  let record : Map[String, Json] = Map([])
+  let record : Map[String, Json] = Map(
+    [],
+    capacity=source.required_fields.length() + 1,
+  )
   // The parsed contract already keeps these in field order.
   for (name, field) in source.required_fields {
     record[name] = sample(field.domain)
@@ -115,8 +118,14 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
     witness(base, extra)
   }
   let mut matched_source_fields = 0
-  for (name, next) in target.ordered {
-    let previous = source.fields.get(name)
+  for index, (name, next) in target.ordered {
+    let previous = if index < source.ordered.length() &&
+      source.ordered[index] is (old_name, field) &&
+      old_name == name {
+      Some(field)
+    } else {
+      source.fields.get(name)
+    }
     if next.required && !(previous is Some(field) && field.required) {
       findings.push({
         field: name,
