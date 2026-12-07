@@ -1,5 +1,13 @@
 # Verification evidence
 
+## Mooncakes 0.1.47 publication on 2026-12-07
+
+Larger validated remap tables reserve their known field and option counts. All 165 local baseline comparisons matched 0.1.46, and prepared remaps retained their own validated data after caller edits.
+
+The release source `8428da01d7da1b5ab62f74c214241fc8d518318d` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/47835434916).
+The verified [49-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.47.zip) matches the public [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.47)
+and registry SHA-256 `10e5ea4db89aa32324bda39ac4f94b6de41369064f94d2a44fee6c094e043ad3`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.46 publication on 2026-12-07
 
 Contract comparison reuses fields at matching sorted positions and reserves the required witness fields in one allocation. All 30 aligned-schema report comparisons and witness replays matched 0.1.45.

@@ -1,3 +1,8 @@
+# MoonContract 0.1.47
+
+Published on 2026-12-07. Larger validated remap tables reserve their known field and option counts. All 165 local baseline comparisons matched 0.1.46, and prepared remaps retained their own validated data after caller edits.
+See [acceptance evidence](acceptance.md).
+
 # 本地候选 0.1.47
 
 2026-12-07 完成本地测量、回归和离线包预检。代码提交为 3fa1e0a9a1f6f73a37ba33cb2b4789b69958a5b9。见 [本轮验证记录](local-optimization-2026-12-07.md)。远端上一发布版本为 0.1.46。
