@@ -38,7 +38,11 @@ fn read_remaps(
   if remaps.length() > 64 {
     raise ContractError("remap accepts at most 64 fields")
   }
-  let validated : Map[String, Map[String, Json]] = Map([])
+  let validated : Map[String, Map[String, Json]] = if remaps.length() >= 8 {
+    Map([], capacity=remaps.length())
+  } else {
+    Map([])
+  }
   for name in remaps.keys() {
     if drops.contains(name) {
       raise ContractError("cannot drop and remap the same field: " + name)
@@ -55,7 +59,11 @@ fn read_remaps(
       choices.length() <= 32 else {
       raise ContractError("remap field must contain 1..32 choices: " + name)
     }
-    let copy : Map[String, Json] = Map([])
+    let copy : Map[String, Json] = if choices.length() >= 8 {
+      Map([], capacity=choices.length())
+    } else {
+      Map([])
+    }
     let remap_to_null = new_field.nullable && new_field.domain is Text(_)
     for label, replacement in choices {
       if label.length() > 128 || !accepts(old_field.domain, Json::string(label)) {

@@ -279,3 +279,25 @@ test "wide closed previews preserve key order and own their fields" {
   assert_eq(input["a"], Json::number(3.0))
   assert_eq(second["details"].stringify(), serialized)
 }
+
+///|
+test "prepared remaps retain validated entries after the caller edits the rules" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"fields\":{\"mode\":{\"type\":\"string\"}}}"),
+  )
+  for count in [1, 4, 16, 32] {
+    let choices : Map[String, Json] = Map([])
+    for i in 0..<count {
+      choices["old-" + i.to_string()] = Json::string("new-" + i.to_string())
+    }
+    let remaps = Map([("mode", Json::object(choices))])
+    let rules = Json::object(Map([("remap", Json::object(remaps))]))
+    let plan = @contract.prepare_rehearsal(schema, schema, rules)
+    let data = [@contract.parse_json("{\"mode\":\"old-0\"}")]
+    let expected = plan.run(data)
+    choices["old-0"] = Json::string("caller change")
+    remaps["mode"] = Json::object(Map([]))
+    assert_eq(plan.run(data), expected)
+    assert_true(expected.1)
+  }
+}
