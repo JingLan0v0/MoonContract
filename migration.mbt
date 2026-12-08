@@ -503,6 +503,46 @@ fn keys_match_preview_order(
 }
 
 ///|
+priv struct BatchNameCache {
+  mut entry : (Array[String], Array[String])?
+  mut disabled : Bool
+}
+
+///|
+fn BatchNameCache::fallback_names(
+  self : BatchNameCache,
+  original : Map[String, Json],
+) -> Array[String] {
+  let keys = original.keys().to_array()
+  if self.disabled {
+    keys.sort()
+    return keys
+  }
+  match self.entry {
+    Some((raw, sorted)) =>
+      if raw.length() == keys.length() &&
+        keys_match_preview_order(original, raw) {
+        sorted
+      } else {
+        self.disabled = true
+        self.entry = None
+        keys.sort()
+        keys
+      }
+    None =>
+      if keys.length() < 32 {
+        keys.sort()
+        keys
+      } else {
+        let raw = keys.copy()
+        keys.sort()
+        self.entry = Some((raw, keys))
+        keys
+      }
+  }
+}
+
+///|
 fn apply_batch(
   plan : Rehearsal,
   records : Array[Json],
@@ -530,6 +570,11 @@ fn apply_batch(
     numbers,
   } = rules
   let has_renames = !renames.is_empty()
+  let cache_open_names = include_values &&
+    source.open &&
+    target.open &&
+    records.length() >= 8
+  let mut name_cache : BatchNameCache? = None
   let mut passed = 0
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
@@ -570,6 +615,16 @@ fn apply_batch(
         }
       } else if complete_order is Some(names) {
         names
+      } else if cache_open_names &&
+        (original.length() >= 32 || name_cache is Some(_)) {
+        match name_cache {
+          Some(cache) => cache.fallback_names(original)
+          None => {
+            let cache : BatchNameCache = { entry: None, disabled: false, }
+            name_cache = Some(cache)
+            cache.fallback_names(original)
+          }
+        }
       } else {
         let names = original.keys().to_array()
         names.sort()

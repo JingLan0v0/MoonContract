@@ -301,3 +301,249 @@ test "prepared remaps retain validated entries after the caller edits the rules"
     assert_true(expected.1)
   }
 }
+
+///|
+test "open wide batch reuses sorted names without caching values" {
+  let mut text = "{\"mode\":\"rehearse\",\"source\":{\"open\":true,\"fields\":{\"id\":{\"type\":\"int\"}}},\"target\":{\"open\":true,\"fields\":{\"new_id\":{\"type\":\"int\",\"required\":true,\"min\":0,\"max\":1000000}}},\"migration\":{\"rename\":{\"id\":\"new_id\"}},\"records\":["
+  for r in 0..<8 {
+    if r > 0 {
+      text += ","
+    }
+    text += "{\"id\":" + r.to_string()
+    for i in 0..<40 {
+      text += ",\"m" + i.to_string() + "\":" + (r * 100 + i).to_string()
+    }
+    text += "}"
+  }
+  text += "]}"
+  let (report, passed) = @contract.execute(@contract.parse_json(text))
+  assert_true(passed)
+  guard report is Object(summary) && summary["records"] is Array(rows) else {
+    fail("expected report records")
+  }
+  assert_eq(rows.length(), 8)
+  for r in 0..<8 {
+    guard rows[r] is Object(entry) && entry["details"] is Object(details) else {
+      fail("expected details object")
+    }
+    assert_eq(details["new_id"], Json::number(r.to_double()))
+    assert_eq(details["m0"], Json::number((r * 100).to_double()))
+    assert_eq(details["m39"], Json::number((r * 100 + 39).to_double()))
+    let keys = details.keys().to_array()
+    assert_eq(keys[0], "new_id")
+    assert_eq(keys[keys.length() - 1], "m39")
+  }
+}
+
+///|
+test "changed key order or key set falls back permanently and stays correct" {
+  let mut text = "{\"mode\":\"rehearse\",\"source\":{\"open\":true,\"fields\":{\"id\":{\"type\":\"int\"}}},\"target\":{\"open\":true,\"fields\":{\"new_id\":{\"type\":\"int\",\"required\":true}}},\"migration\":{\"rename\":{\"id\":\"new_id\"}},\"records\":["
+  for r in 0..<8 {
+    if r > 0 {
+      text += ","
+    }
+    text += "{\"id\":" + r.to_string()
+    if r == 1 {
+      for i in 0..<40 {
+        text += ",\"m" +
+          (39 - i).to_string() +
+          "\":" +
+          (r * 100 + i).to_string()
+      }
+    } else {
+      for i in 0..<40 {
+        text += ",\"m" + i.to_string() + "\":" + (r * 100 + i).to_string()
+      }
+    }
+    text += "}"
+  }
+  text += "]}"
+  let (report, passed) = @contract.execute(@contract.parse_json(text))
+  assert_true(passed)
+  guard report is Object(summary) && summary["records"] is Array(rows) else {
+    fail("expected report records")
+  }
+  for r in 0..<8 {
+    guard rows[r] is Object(entry) && entry["details"] is Object(details) else {
+      fail("expected details object")
+    }
+    assert_eq(details["new_id"], Json::number(r.to_double()))
+    let keys = details.keys().to_array()
+    assert_eq(keys[0], "new_id")
+    assert_eq(keys[keys.length() - 1], "m39")
+  }
+}
+
+///|
+test "interleaved rejection and rename collision keep batch behaviour" {
+  let source = "{\"mode\":\"rehearse\",\"source\":{\"open\":true,\"fields\":{\"id\":{\"type\":\"int\"}}},\"target\":{\"open\":true,\"fields\":{\"new_id\":{\"type\":\"int\",\"required\":true}}},\"migration\":{\"rename\":{\"id\":\"new_id\"}},\"records\":[{\"id\":1},{\"id\":\"x\"},{\"id\":2}]}"
+  let (report, passed) = @contract.execute(@contract.parse_json(source))
+  assert_false(passed)
+  guard report is Object(summary) && summary["records"] is Array(rows) else {
+    fail("expected report records")
+  }
+  guard rows[1] is Object(rejected) && rejected["outcome"] is String(reason) else {
+    fail("expected rejected row")
+  }
+  assert_eq(reason, "source_rejected")
+  for index in [0, 2] {
+    guard rows[index] is Object(entry) &&
+      entry["outcome"] is String(outcome) &&
+      entry["details"] is Object(details) else {
+      fail("expected ready row")
+    }
+    assert_eq(outcome, "ready")
+    assert_eq(
+      details["new_id"],
+      Json::number(if index == 0 { 1.0 } else { 2.0 }),
+    )
+  }
+  let collision = "{\"mode\":\"rehearse\",\"source\":{\"fields\":{\"a\":{\"type\":\"int\"},\"b\":{\"type\":\"int\"}}},\"target\":{\"fields\":{\"c\":{\"type\":\"int\"}}},\"migration\":{\"rename\":{\"a\":\"c\",\"b\":\"c\"},\"merge_equal_renames\":true},\"records\":[{\"a\":1,\"b\":2}]}"
+  let (collisionReport, collisionPassed) = @contract.execute(
+    @contract.parse_json(collision),
+  )
+  assert_false(collisionPassed)
+  guard collisionReport is Object(reportObject) &&
+    reportObject["records"] is Array(collisionRows) &&
+    collisionRows[0] is Object(collisionRow) &&
+    collisionRow["outcome"] is String(collisionOutcome) else {
+    fail("expected collision row")
+  }
+  assert_eq(collisionOutcome, "rename_collision")
+}
+
+///|
+test "preview copies stay detached and the next run reads mutated input" {
+  let mut text = "{\"mode\":\"rehearse\",\"source\":{\"open\":true,\"fields\":{\"id\":{\"type\":\"int\"}}},\"target\":{\"open\":true,\"fields\":{\"new_id\":{\"type\":\"int\"}}},\"migration\":{\"rename\":{\"id\":\"new_id\"}},\"records\":[{\"id\":0,\"m0\":{\"k\":[1,2]}"
+  for i in 1..<40 {
+    text += ",\"m" + i.to_string() + "\":0"
+  }
+  text += "}]}"
+  let input = @contract.parse_json(text)
+  let (first, firstPassed) = @contract.execute(input)
+  assert_true(firstPassed)
+  guard input is Object(request) &&
+    request["records"] is Array(records) &&
+    records[0] is Object(record) &&
+    record["m0"] is Object(nested) &&
+    nested["k"] is Array(values) else {
+    fail("expected nested input")
+  }
+  values[0] = Json::number(9.0)
+  guard first is Object(summary) &&
+    summary["records"] is Array(rows) &&
+    rows[0] is Object(entry) &&
+    entry["details"] is Object(details) &&
+    details["m0"] is Object(preview) &&
+    preview["k"] is Array(copied) else {
+    fail("expected nested preview")
+  }
+  assert_eq(copied[0], Json::number(1.0))
+  let (second, secondPassed) = @contract.execute(input)
+  assert_true(secondPassed)
+  guard second is Object(summary2) &&
+    summary2["records"] is Array(rows2) &&
+    rows2[0] is Object(entry2) &&
+    entry2["details"] is Object(details2) &&
+    details2["m0"] is Object(preview2) &&
+    preview2["k"] is Array(copied2) else {
+    fail("expected second preview")
+  }
+  assert_eq(copied2[0], Json::number(9.0))
+}
+
+///|
+test "same length and first key but changed tail key still falls back" {
+  let mut text = "{\"mode\":\"rehearse\",\"source\":{\"open\":true,\"fields\":{\"id\":{\"type\":\"int\"}}},\"target\":{\"open\":true,\"fields\":{\"new_id\":{\"type\":\"int\",\"required\":true}}},\"migration\":{\"rename\":{\"id\":\"new_id\"}},\"records\":["
+  for r in 0..<8 {
+    if r > 0 {
+      text += ","
+    }
+    text += "{\"id\":" + r.to_string()
+    for i in 0..<39 {
+      text += ",\"m" + i.to_string() + "\":" + (r * 100 + i).to_string()
+    }
+    if r == 1 {
+      text += ",\"tail_z\":" + (r * 100 + 39).to_string()
+    } else {
+      text += ",\"m39\":" + (r * 100 + 39).to_string()
+    }
+    text += "}"
+  }
+  text += "]}"
+  let (report, passed) = @contract.execute(@contract.parse_json(text))
+  assert_true(passed)
+  guard report is Object(summary) && summary["records"] is Array(rows) else {
+    fail("expected report records")
+  }
+  for r in 0..<8 {
+    guard rows[r] is Object(entry) && entry["details"] is Object(details) else {
+      fail("expected details object")
+    }
+    assert_eq(details["new_id"], Json::number(r.to_double()))
+    assert_eq(details["m0"], Json::number((r * 100).to_double()))
+    let keys = details.keys().to_array()
+    assert_eq(keys[0], "new_id")
+  }
+}
+
+///|
+test "reused rehearsal reads mutated wide records instead of cached values" {
+  let mut text = "{\"mode\":\"rehearse\",\"source\":{\"open\":true,\"fields\":{\"id\":{\"type\":\"int\"}}},\"target\":{\"open\":true,\"fields\":{\"new_id\":{\"type\":\"int\"}}},\"migration\":{\"rename\":{\"id\":\"new_id\"}},\"records\":["
+  for r in 0..<8 {
+    if r > 0 {
+      text += ","
+    }
+    text += "{\"id\":" +
+      r.to_string() +
+      ",\"m0\":{\"k\":[" +
+      r.to_string() +
+      "]}"
+    for i in 1..<40 {
+      text += ",\"m" + i.to_string() + "\":" + (r * 100 + i).to_string()
+    }
+    text += "}"
+  }
+  text += "]}"
+  let input = @contract.parse_json(text)
+  guard input is Object(request) &&
+    request["source"] is Object(_) &&
+    request["target"] is Object(_) &&
+    request["migration"] is Object(_) &&
+    request["records"] is Array(records) else {
+    fail("expected rehearsal fixture")
+  }
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(request["source"]),
+    @contract.parse_contract(request["target"]),
+    request["migration"],
+  )
+  let (first, firstPassed) = plan.run(records)
+  assert_true(firstPassed)
+  guard records[0] is Object(record) &&
+    record["m0"] is Object(nested) &&
+    nested["k"] is Array(values) else {
+    fail("expected nested wide record")
+  }
+  values[0] = Json::number(7.0)
+  let (second, secondPassed) = plan.run(records)
+  assert_true(secondPassed)
+  guard first is Object(firstSummary) &&
+    firstSummary["records"] is Array(firstRows) &&
+    firstRows[0] is Object(firstEntry) &&
+    firstEntry["details"] is Object(firstDetails) &&
+    firstDetails["m0"] is Object(firstPreview) &&
+    firstPreview["k"] is Array(firstCopied) else {
+    fail("expected first preview")
+  }
+  guard second is Object(secondSummary) &&
+    secondSummary["records"] is Array(secondRows) &&
+    secondRows[0] is Object(secondEntry) &&
+    secondEntry["details"] is Object(secondDetails) &&
+    secondDetails["m0"] is Object(secondPreview) &&
+    secondPreview["k"] is Array(secondCopied) else {
+    fail("expected second preview")
+  }
+  assert_eq(firstCopied[0], Json::number(0.0))
+  assert_eq(secondCopied[0], Json::number(7.0))
+}
