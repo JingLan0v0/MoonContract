@@ -1,3 +1,8 @@
+# MoonContract 0.1.50
+
+Published on 2026-12-08. Removed 26 ordinary explanatory comments while preserving implementation tokens, API documentation and semantic markers. Only necessary version metadata changed.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.49
 
 Published on 2026-12-08. Wide complete records reuse matching ordered entries during validation and continue with key lookup after the first mismatch. All 736 local baseline comparisons matched 0.1.47, including 384 cases checked against independent expected violations.

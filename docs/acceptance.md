@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.50 publication on 2026-12-08
+
+Removed 26 ordinary explanatory comments while preserving implementation tokens, API documentation and semantic markers. Only necessary version metadata changed.
+
+The release source `d2d7b57520148d6da97f05ddc5eddb3c57859d81` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/47983540023).
+The verified [51-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.50.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.50) and registry SHA-256 `6a621ac10eec37aba101887086bd5e804cef7e209a9f8369a9638a99c223aae0`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.49 publication on 2026-12-08
 
 Wide complete records reuse matching ordered entries during validation and continue with key lookup after the first mismatch. All 736 local baseline comparisons matched 0.1.47, including 384 cases checked against independent expected violations.
