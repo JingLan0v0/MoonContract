@@ -74,7 +74,6 @@ fn integer_value(
     n <= high.to_double() else {
     return None
   }
-  // The bounds fit in Int32, so an exact round trip rules out fractions.
   let i = n.to_int()
   if n != i.to_double() {
     return None
@@ -114,7 +113,6 @@ fn enum_values(value : Json?) -> EnumValues? raise ContractError {
   sorted.sort()
   let members : Map[String, Bool] = Map([], capacity=sorted.length())
   for i, name in sorted {
-    // The existing sort makes equal choices adjacent.
     if i > 0 && name == sorted[i - 1] {
       raise ContractError(invalid)
     }
@@ -136,8 +134,6 @@ fn decode_field(value : Json) -> Field raise ContractError {
   let mut allowed : Json? = None
   let mut required : Json? = None
   let mut nullable : Json? = None
-  // Keep raw values until every key has been checked, so unknown keys are
-  // still reported before invalid values on recognized properties.
   for key, raw in obj {
     match key {
       "type" => ()
@@ -261,7 +257,6 @@ fn validate_record_fields(
       _ => ()
     }
   }
-  // Match the public order of the schema walk, then append unknown fields.
   violations.sort_by_key(violation => violation.field)
   extra.sort()
   for name in extra {
@@ -325,8 +320,6 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   let declared = contract.ordered.length()
   let required = contract.required_fields.length()
   let count = values.length()
-  // More keys than declarations guarantee an extra field in a closed record.
-  // Scan record fields directly when that avoids walking the full schema.
   if count <= declared / 2 - required ||
     (!contract.open && count > declared && required <= declared / 2) {
     return validate_record_fields(contract, values)

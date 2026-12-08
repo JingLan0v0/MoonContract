@@ -284,11 +284,9 @@ pub struct Rehearsal {
 
 ///|
 fn unchanged_target_contract(source : Contract, target : Contract) -> Contract? {
-  // For a small target, validating directly avoids extra plan setup.
   if target.ordered.length() <= 2 {
     return None
   }
-  // A closed target still needs the general check if any old key can be unknown.
   if !target.open &&
     (
       source.open ||
@@ -343,8 +341,6 @@ pub fn prepare_rehearsal(
   }
   let affected_names = rewrite_fields.keys().to_array()
   let null_replacement_names = rules.null_replacements.keys().to_array()
-  // Rename destinations and null replacements must be processed during a rewrite,
-  // but presence alone triggers migration only for rename, drop, remap, and conversion inputs.
   for names in [rules.renames.values(), null_replacement_names.iter()] {
     for name in names {
       if !rewrite_fields.contains(name) {
@@ -360,7 +356,6 @@ pub fn prepare_rehearsal(
   let diagnostic_names = if !target.open {
     []
   } else if complete_source_names is Some(names) {
-    // A validated closed source record can only contain these declarations.
     names.filter(name => {
       target.fields.contains(name) || rules.renames.contains(name)
     })
@@ -482,7 +477,6 @@ fn detach_preview_fields(fields : Map[String, Json]) -> Unit {
         }
       PreviewCopiedObject(target) => detach_children(target)
       PreviewArray(target) =>
-        // The array copy already owns its slots. Detach only container elements.
         for i, child in target {
           match child {
             Object(_) | Array(_) => target[i] = copy_node(child)
@@ -561,14 +555,11 @@ fn apply_batch(
       names.length() == original.length() &&
       original.capacity() / 4 <= names.length() &&
       keys_match_preview_order(original, names) {
-      // Copy the table without sorting or reinserting already ordered keys.
       Json::object(original.copy())
     } else {
-      // A validated closed record with this count has every declared field.
       let complete_order = complete_source_names.filter(names => {
         names.length() == original.length()
       })
-      // An open target accepts unrelated fields, and diagnostics omit preview values.
       let original_names = if !include_values &&
         target.open &&
         diagnostic_names.length() < original.length() {
@@ -584,7 +575,6 @@ fn apply_batch(
         names.sort()
         names
       }
-      // Use a conservative hint when active rules can drop fields.
       let capacity = (original_names.length() - drops.length()).max(0)
       let changed : Map[String, Json] = Map([], capacity~)
       if needs_migration {
@@ -603,7 +593,6 @@ fn apply_batch(
           } else {
             name
           }
-          // Only renames can send two original keys to the same destination.
           let previous = if has_renames { changed.get(to) } else { None }
           if previous is Some(_) && !merge_equal_renames {
             return check_entry("rename_collision", i, Json::string(to))
@@ -613,8 +602,6 @@ fn apply_batch(
             Null => null_replacements.get(to).unwrap_or(value)
             Number(raw, ..) =>
               match numbers.get(name) {
-                // Conversion rules only reference validated integer fields.
-                // Bounded operands make the product exact as a Double.
                 Some(Multiply(factor)) =>
                   Json::number(raw.to_int().to_double() * factor.to_double())
                 Some(Divide(divisor)) => {
@@ -667,7 +654,6 @@ fn apply_batch(
     }
     passed += 1
     let details = if include_values {
-      // Closed sources and validated migration rules only contribute scalar values.
       if source.open && target.open && updated is Object(fields) {
         detach_preview_fields(fields)
       }
