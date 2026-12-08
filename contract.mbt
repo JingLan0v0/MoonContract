@@ -271,6 +271,53 @@ fn validate_record_fields(
 }
 
 ///|
+fn validate_complete_record(
+  contract : Contract,
+  values : Map[String, Json],
+) -> Array[Violation] {
+  let violations : Array[Violation] = []
+  let mut known = 0
+  let mut ordered_values = Some(values.iter())
+  for (name, field) in contract.ordered {
+    let value = match ordered_values {
+      Some(entries) =>
+        match entries.next() {
+          Some((key, value)) if key == name => Some(value)
+          _ => {
+            ordered_values = None
+            values.get(name)
+          }
+        }
+      None => values.get(name)
+    }
+    match value {
+      None if field.required =>
+        violations.push({ field: name, reason: "required", })
+      Some(value) => {
+        known += 1
+        if !accepts_value(field, value) {
+          violations.push({ field: name, reason: "value_outside_domain", })
+        }
+      }
+      None => ()
+    }
+  }
+  if !contract.open && known < values.length() {
+    let extra : Array[String] = []
+    for name in values.keys() {
+      if !contract.fields.contains(name) {
+        extra.push(name)
+      }
+    }
+    extra.sort()
+    for name in extra {
+      violations.push({ field: name, reason: "unknown_field", })
+    }
+  }
+  violations
+}
+
+///|
 pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   guard record is Object(values) else {
     return [{ field: "", reason: "record_must_be_object", }]
@@ -283,6 +330,11 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   if count <= declared / 2 - required ||
     (!contract.open && count > declared && required <= declared / 2) {
     return validate_record_fields(contract, values)
+  }
+  if count >= 16 &&
+    count == declared &&
+    values.keys().next() == Some(contract.ordered[0].0) {
+    return validate_complete_record(contract, values)
   }
   let violations : Array[Violation] = []
   let mut known = 0
