@@ -1,5 +1,13 @@
 # Verification evidence
 
+## Mooncakes 0.1.49 publication on 2026-12-08
+
+Wide complete records reuse matching ordered entries during validation and continue with key lookup after the first mismatch. All 736 local baseline comparisons matched 0.1.47, including 384 cases checked against independent expected violations.
+
+The release source `e1e25c1c4ea415be5ef0542bf9591db727d78991` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/47973892221).
+The verified [51-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.49.zip) matches the public [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.49)
+and registry SHA-256 `4de3f7470b22e283a1f16e7e6aa3ff9227d5db08eedc8fc778f4354dd449564d`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.48 publication on 2026-12-08
 
 Wide complete records reuse matching ordered entries during validation and continue with key lookup after the first mismatch. All 736 local baseline comparisons matched 0.1.47, including 384 cases checked against independent expected violations.
