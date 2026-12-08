@@ -1,3 +1,8 @@
+# MoonContract 0.1.51
+
+Published on 2026-12-08. Full previews of open-schema batches with at least eight records reuse a batch-local sorted key sequence for matching wide records. The cache is created lazily, stores only immutable names and is permanently disabled for that batch after the first key/order mismatch. Short, diagnostic and closed-schema paths retain their prior behavior. The representative 256-record batch performs one source-name sort instead of 256; all 256 successful differential variants matched. Preview ownership and repeated-run data freshness are preserved. Measurements apply only to the recorded inputs and do not establish universal CLI gains.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.50
 
 Published on 2026-12-08. Removed 26 ordinary explanatory comments while preserving implementation tokens, API documentation and semantic markers. Only necessary version metadata changed.

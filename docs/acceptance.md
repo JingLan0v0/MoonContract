@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.51 publication on 2026-12-08
+
+Full previews of open-schema batches with at least eight records reuse a batch-local sorted key sequence for matching wide records. The cache is created lazily, stores only immutable names and is permanently disabled for that batch after the first key/order mismatch. Short, diagnostic and closed-schema paths retain their prior behavior. The representative 256-record batch performs one source-name sort instead of 256; all 256 successful differential variants matched. Preview ownership and repeated-run data freshness are preserved. Measurements apply only to the recorded inputs and do not establish universal CLI gains.
+
+The release source `f1a0193d30a64ad7579e7d082180f89b91b8ebb0` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/48062546565).
+The verified [51-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.51.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.51) and registry SHA-256 `50fecfe8ac2852aceafd67ecacb6f682dd3cb9a6ca02ce2f6dad0e10a960d915`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.50 publication on 2026-12-08
 
 Removed 26 ordinary explanatory comments while preserving implementation tokens, API documentation and semantic markers. Only necessary version metadata changed.
