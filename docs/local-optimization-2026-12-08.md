@@ -1,5 +1,7 @@
 # Local optimization verification: MoonContract 0.1.48
 
+> This file records the local stage before upload. The subsequent publication is recorded in [acceptance evidence](acceptance.md).
+
 Date: 2026-12-08. This section records local checks before publication. Online publication is tracked separately in acceptance.md.
 
 Wide, complete records reuse their entries while their iteration order matches the sorted contract. At the first mismatch, remaining declarations use the original keyed lookup. Small and initially reversed inputs retain the original loop. Required-field, unknown-field and value diagnostics keep their previous ordering.

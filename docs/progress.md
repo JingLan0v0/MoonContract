@@ -1,3 +1,8 @@
+# MoonContract 0.1.48
+
+Published on 2026-12-08. Wide complete records reuse matching ordered entries during validation and continue with key lookup after the first mismatch. All 736 local baseline comparisons matched 0.1.47, including 384 cases checked against independent expected violations.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.47
 
 Published on 2026-12-07. Larger validated remap tables reserve their known field and option counts. All 165 local baseline comparisons matched 0.1.46, and prepared remaps retained their own validated data after caller edits.
