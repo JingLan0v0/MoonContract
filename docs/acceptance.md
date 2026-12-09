@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.53 publication on 2026-12-09
+
+Complete rehearsal previews copy compact small objects using Map.copy when capacity/4 is no greater than the current length, instead of forcing every object with fewer than 16 fields through reinsertion. Large sparse maps retain per-entry construction. Cycle checkpoints, shared-DAG ownership, diagnostics and dropped values retain their behavior. Benefits apply to the recorded core inputs and do not imply a CLI speedup.
+
+The release source `8d18eb04a7840b25d304cc27723fc434d7e13238` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/48286492405).
+The verified [51-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.53.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.53) and registry SHA-256 `a1edd963e0ffd6aa233f328ef93ad2b921d2b4f4872bc97293334b960fd23acd`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.52 publication on 2026-12-09
 
 Complete rehearsal previews reject cyclic in-memory JSON with ContractError instead of copying until host memory exhaustion. Immutable per-task doubling checkpoints detect repeated containers on an active path without quadratic ancestor scans or arbitrary depth limits. Finite shared DAG occurrences remain independent, sparse maps are rebuilt by current length, diagnostics skip copies and dropped cyclic values remain untouched. Regression tests cover 35 cycle-length/prefix combinations. Safety checks have measured overhead: the recorded 64-level finite-chain core control is about 15.7% slower and the wide control about 8.3% slower than the unguarded baseline; ordinary nested and sparse controls did not show a slowdown. No general performance gain is claimed.

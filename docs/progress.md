@@ -1,3 +1,8 @@
+# MoonContract 0.1.53
+
+Published on 2026-12-09. Complete rehearsal previews copy compact small objects using Map.copy when capacity/4 is no greater than the current length, instead of forcing every object with fewer than 16 fields through reinsertion. Large sparse maps retain per-entry construction. Cycle checkpoints, shared-DAG ownership, diagnostics and dropped values retain their behavior. Benefits apply to the recorded core inputs and do not imply a CLI speedup.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.52
 
 Published on 2026-12-09. Complete rehearsal previews reject cyclic in-memory JSON with ContractError instead of copying until host memory exhaustion. Immutable per-task doubling checkpoints detect repeated containers on an active path without quadratic ancestor scans or arbitrary depth limits. Finite shared DAG occurrences remain independent, sparse maps are rebuilt by current length, diagnostics skip copies and dropped cyclic values remain untouched. Regression tests cover 35 cycle-length/prefix combinations. Safety checks have measured overhead: the recorded 64-level finite-chain core control is about 15.7% slower and the wide control about 8.3% slower than the unguarded baseline; ordinary nested and sparse controls did not show a slowdown. No general performance gain is claimed.
