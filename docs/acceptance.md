@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.54 publication on 2026-12-09
+
+Empty preview arrays and objects now receive fresh independent containers before path construction and task insertion. Nonempty traversal, cycle checkpoints, sparse-map protection and ownership remain unchanged. Same-record and cross-record mutation regressions preserve input and sibling isolation. On the recorded 256-record batch with 16 empty-array placeholders per record, the five-run core median changed from 0.654602 to 0.574088 ms (about 12.3% less time). The nonempty control remained within noise; no general or CLI speedup is claimed.
+
+The release source `d961efcd2eb7239237a3ee42a34204938a547062` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/48306767670).
+The verified [51-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.54.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.54) and registry SHA-256 `ad8b39ecc1cfead31939ff9ecfb6a6dc335942f6302334f8d62bd77e15df922d`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.53 publication on 2026-12-09
 
 Complete rehearsal previews copy compact small objects using Map.copy when capacity/4 is no greater than the current length, instead of forcing every object with fewer than 16 fields through reinsertion. Large sparse maps retain per-entry construction. Cycle checkpoints, shared-DAG ownership, diagnostics and dropped values retain their behavior. Benefits apply to the recorded core inputs and do not imply a CLI speedup.
