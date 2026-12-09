@@ -871,3 +871,58 @@ test "a small sparse preview map keeps scalar and nested fields independent" {
   assert_eq(source["first"], Json::number(1.0))
   assert_eq(source["second"], Json::object(Map([("leaf", Json::number(2.0))])))
 }
+
+///|
+test "empty preview containers are independent across occurrences" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let empty_array : Array[Json] = []
+  let empty_map : Map[String, Json] = Map([])
+  let record = Json::object(
+    Map([
+      ("a", Json::array(empty_array)),
+      ("a2", Json::array(empty_array)),
+      ("m", Json::object(empty_map)),
+      ("m2", Json::object(empty_map)),
+      ("n", Json::number(1.0)),
+    ]),
+  )
+  let snapshot = record.stringify()
+  let (report, ready) = plan.run([record, record])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(first) &&
+    rows[1] is Object(second) &&
+    first["details"] is Object(first_details) &&
+    second["details"] is Object(second_details) &&
+    first_details["a"] is Array(first_array) &&
+    first_details["a2"] is Array(first_array2) &&
+    first_details["m"] is Object(first_map) &&
+    first_details["m2"] is Object(first_map2) &&
+    second_details["a"] is Array(second_array) &&
+    second_details["m"] is Object(second_map) else {
+    fail("expected empty preview containers")
+  }
+  assert_eq(first_array.length(), 0)
+  assert_eq(first_array2.length(), 0)
+  assert_eq(first_map.length(), 0)
+  assert_eq(first_map2.length(), 0)
+  assert_true(first_map.capacity() < 16)
+  assert_true(first_map2.capacity() < 16)
+  first_array.push(Json::number(9.0))
+  first_map["x"] = Json::number(9.0)
+  assert_eq(first_array2.length(), 0)
+  assert_eq(first_map2.length(), 0)
+  assert_eq(second_array.length(), 0)
+  assert_eq(second_map.length(), 0)
+  assert_eq(empty_array.length(), 0)
+  assert_eq(empty_map.length(), 0)
+  assert_eq(record.stringify(), snapshot)
+}

@@ -452,6 +452,12 @@ fn detach_preview_fields(
     value : Json,
     path : PreviewPath,
   ) -> Json raise ContractError {
+    match value {
+      Object(source) if source.is_empty() =>
+        return Json::object(Map([], capacity=0))
+      Array(source) if source.is_empty() => return Json::array([])
+      _ => ()
+    }
     let repeats = match (value, path.checkpoint) {
       (Object(source), Object(active)) => physical_equal(active, source)
       (Array(source), Array(active)) => physical_equal(active, source)
