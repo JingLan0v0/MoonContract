@@ -1,3 +1,8 @@
+# MoonContract 0.1.52
+
+Published on 2026-12-09. Complete rehearsal previews reject cyclic in-memory JSON with ContractError instead of copying until host memory exhaustion. Immutable per-task doubling checkpoints detect repeated containers on an active path without quadratic ancestor scans or arbitrary depth limits. Finite shared DAG occurrences remain independent, sparse maps are rebuilt by current length, diagnostics skip copies and dropped cyclic values remain untouched. Regression tests cover 35 cycle-length/prefix combinations. Safety checks have measured overhead: the recorded 64-level finite-chain core control is about 15.7% slower and the wide control about 8.3% slower than the unguarded baseline; ordinary nested and sparse controls did not show a slowdown. No general performance gain is claimed.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.51
 
 Published on 2026-12-08. Full previews of open-schema batches with at least eight records reuse a batch-local sorted key sequence for matching wide records. The cache is created lazily, stores only immutable names and is permanently disabled for that batch after the first key/order mismatch. Short, diagnostic and closed-schema paths retain their prior behavior. The representative 256-record batch performs one source-name sort instead of 256; all 256 successful differential variants matched. Preview ownership and repeated-run data freshness are preserved. Measurements apply only to the recorded inputs and do not establish universal CLI gains.
