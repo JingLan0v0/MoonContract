@@ -31,10 +31,12 @@ node _build/js/release/build/cmd/main/main.js examples/check-config.json
 
 ## Mooncakes 安装
 
-在使用方项目执行 `moon add JingLan0v0/contract@0.1.51`，然后在 `moon.pkg` 中导入 `"JingLan0v0/contract"`。
+在使用方项目执行 `moon add JingLan0v0/contract@0.1.52`，然后在 `moon.pkg` 中导入 `"JingLan0v0/contract"`。
 
-[Mooncakes 0.1.51](https://mooncakes.io/docs/JingLan0v0/contract@0.1.51) · [发布与验证记录](docs/acceptance.md)
+[Mooncakes 0.1.52](https://mooncakes.io/docs/JingLan0v0/contract@0.1.52) · [发布与验证记录](docs/acceptance.md)
 
 ## 批量配置迁移演练
 
 查看[字段改名、默认值和冲突拦截的完整案例](docs/migration-rehearsal.md)。
+
+库调用方直接构造的循环 JSON 若进入完整迁移预览，会返回 `ContractError`。共享的有限对象仍分别复制；诊断报告及已丢弃字段不复制这些值。

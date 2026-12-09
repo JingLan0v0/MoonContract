@@ -429,57 +429,99 @@ fn rehearse(request : Map[String, Json]) -> (Json, Bool) raise ContractError {
 }
 
 ///|
-priv enum PreviewContainer {
-  PreviewObject(Map[String, Json], Map[String, Json])
-  PreviewCopiedObject(Map[String, Json])
-  PreviewArray(Array[Json])
+priv struct PreviewPath {
+  checkpoint : Json
+  window : Int32
+  distance : Int32
+}
+
+///|
+priv enum PreviewTask {
+  PreviewObjectTask(Map[String, Json], Map[String, Json], PreviewPath)
+  PreviewObjectBuildTask(Map[String, Json], Map[String, Json], PreviewPath)
+  PreviewArrayTask(Array[Json], Array[Json], PreviewPath)
 }
 
 ///|
 /// Detach nested arrays and objects from the input before returning a preview.
-fn detach_preview_fields(fields : Map[String, Json]) -> Unit {
-  let pending : Array[PreviewContainer] = []
-  let copy_node = fn(value : Json) -> Json {
+fn detach_preview_fields(
+  fields : Map[String, Json],
+) -> Unit raise ContractError {
+  let tasks : Array[PreviewTask] = []
+  let copy_child = fn(
+    value : Json,
+    path : PreviewPath,
+  ) -> Json raise ContractError {
+    let repeats = match (value, path.checkpoint) {
+      (Object(source), Object(active)) => physical_equal(active, source)
+      (Array(source), Array(active)) => physical_equal(active, source)
+      _ => false
+    }
+    if repeats {
+      raise ContractError("preview cannot copy cyclic JSON")
+    }
+    let distance = path.distance + 1
+    let next_path = if distance >= path.window {
+      {
+        checkpoint: value,
+        window: if path.window == 0 {
+          1
+        } else if path.window <= 1073741823 {
+          path.window * 2
+        } else {
+          2147483647
+        },
+        distance: 0,
+      }
+    } else {
+      { checkpoint: path.checkpoint, window: path.window, distance, }
+    }
     match value {
-      Object(source) if source.length() >= 16 &&
-        source.capacity() / 4 <= source.length() => {
-        let target = source.copy()
-        pending.push(PreviewCopiedObject(target))
-        Json::object(target)
-      }
-      Object(source) => {
-        let target : Map[String, Json] = Map([], capacity=source.length())
-        pending.push(PreviewObject(source, target))
-        Json::object(target)
-      }
+      Object(source) =>
+        if source.length() >= 16 && source.capacity() / 4 <= source.length() {
+          let target = source.copy()
+          tasks.push(PreviewObjectTask(source, target, next_path))
+          Json::object(target)
+        } else {
+          let target : Map[String, Json] = Map([], capacity=source.length())
+          tasks.push(PreviewObjectBuildTask(source, target, next_path))
+          Json::object(target)
+        }
       Array(source) => {
         let target = source.copy()
-        pending.push(PreviewArray(target))
+        tasks.push(PreviewArrayTask(source, target, next_path))
         Json::array(target)
       }
       _ => value
     }
   }
-  let detach_children = fn(object : Map[String, Json]) {
-    for name, value in object {
-      match value {
-        Object(_) | Array(_) => object[name] = copy_node(value)
-        _ => ()
-      }
+  let root_path = { checkpoint: Json::null(), window: 0, distance: 0, }
+  for name, value in fields {
+    match value {
+      Object(_) | Array(_) => fields[name] = copy_child(value, root_path)
+      _ => ()
     }
   }
-  detach_children(fields)
-  while pending.pop() is Some(container) {
-    match container {
-      PreviewObject(source, target) =>
-        for name, child in source {
-          target[name] = copy_node(child)
+  while tasks.pop() is Some(task) {
+    match task {
+      PreviewObjectTask(source, target, path) =>
+        for name, value in source {
+          match value {
+            Object(_) | Array(_) => target[name] = copy_child(value, path)
+            _ => ()
+          }
         }
-      PreviewCopiedObject(target) => detach_children(target)
-      PreviewArray(target) =>
-        for i, child in target {
-          match child {
-            Object(_) | Array(_) => target[i] = copy_node(child)
+      PreviewObjectBuildTask(source, target, path) =>
+        for name, value in source {
+          match value {
+            Object(_) | Array(_) => target[name] = copy_child(value, path)
+            _ => target[name] = value
+          }
+        }
+      PreviewArrayTask(source, target, path) =>
+        for index, value in source {
+          match value {
+            Object(_) | Array(_) => target[index] = copy_child(value, path)
             _ => ()
           }
         }
@@ -547,7 +589,7 @@ fn apply_batch(
   plan : Rehearsal,
   records : Array[Json],
   include_values : Bool,
-) -> (Json, Bool) {
+) -> (Json, Bool) raise ContractError {
   let {
     source,
     target,

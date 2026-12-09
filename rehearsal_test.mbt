@@ -547,3 +547,294 @@ test "reused rehearsal reads mutated wide records instead of cached values" {
   assert_eq(firstCopied[0], Json::number(0.0))
   assert_eq(secondCopied[0], Json::number(7.0))
 }
+
+///|
+test "a cyclic preview value fails with a contract error" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let items : Array[Json] = []
+  let value = Json::array(items)
+  items.push(value)
+  let record = Json::object(Map([("payload", value)]))
+  try plan.run([record]) |> ignore catch {
+    @contract.ContractError(message) => assert_true(message.contains("cyclic"))
+  } noraise {
+    _ => fail("cyclic array preview accepted")
+  }
+}
+
+///|
+test "a self referential object preview fails with a contract error" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let fields : Map[String, Json] = Map([])
+  let value = Json::object(fields)
+  fields["self"] = value
+  let record = Json::object(Map([("payload", value)]))
+  try plan.run([record]) |> ignore catch {
+    @contract.ContractError(message) => assert_true(message.contains("cyclic"))
+  } noraise {
+    _ => fail("cyclic object preview accepted")
+  }
+}
+
+///|
+test "a mutual object and array preview cycle fails with a contract error" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let items : Array[Json] = []
+  let fields : Map[String, Json] = Map([])
+  let object = Json::object(fields)
+  let array = Json::array(items)
+  fields["items"] = array
+  items.push(object)
+  let record = Json::object(Map([("payload", object)]))
+  try plan.run([record]) |> ignore catch {
+    @contract.ContractError(message) => assert_true(message.contains("cyclic"))
+  } noraise {
+    _ => fail("mutual preview cycle accepted")
+  }
+}
+
+///|
+test "a shared preview value is copied independently at each occurrence" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let shared = Json::object(Map([("k", Json::number(1.0))]))
+  let record = Json::object(Map([("a", shared), ("b", shared)]))
+  let (report, ready) = plan.run([record])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(entry) &&
+    entry["details"] is Object(details) &&
+    details["a"] is Object(first) &&
+    details["b"] is Object(second) else {
+    fail("expected shared preview values")
+  }
+  first["k"] = Json::number(2.0)
+  assert_eq(second["k"], Json::number(1.0))
+  guard shared is Object(source) else { fail("expected shared source") }
+  assert_eq(source["k"], Json::number(1.0))
+}
+
+///|
+test "diagnostics preview skips value copies and accepts a cycle" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let items : Array[Json] = []
+  let value = Json::array(items)
+  items.push(value)
+  let record = Json::object(Map([("payload", value)]))
+  let (report, ready) = plan.run([record], diagnostics=true)
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(entry) else {
+    fail("expected diagnostics record")
+  }
+  assert_eq(entry["details"], Json::null())
+}
+
+///|
+test "a cyclic value dropped by the target is not copied" {
+  let source = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let target = @contract.parse_contract(
+    @contract.parse_json("{\"open\":false,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    source,
+    target,
+    @contract.parse_json("{\"drop\":[\"payload\"]}"),
+  )
+  let items : Array[Json] = []
+  let value = Json::array(items)
+  items.push(value)
+  let record = Json::object(Map([("payload", value)]))
+  let (report, ready) = plan.run([record])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(entry) &&
+    entry["details"] is Object(details) else {
+    fail("expected dropped value preview")
+  }
+  assert_true(details.is_empty())
+}
+
+///|
+test "shared DAG across records is copied per record" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let shared = Json::object(Map([("k", Json::number(1.0))]))
+  let first = Json::object(Map([("a", shared)]))
+  let second = Json::object(Map([("a", shared)]))
+  let (report, ready) = plan.run([first, second])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(entry0) &&
+    rows[1] is Object(entry1) &&
+    entry0["details"] is Object(details0) &&
+    entry1["details"] is Object(details1) &&
+    details0["a"] is Object(copied0) &&
+    details1["a"] is Object(copied1) else {
+    fail("expected shared preview across records")
+  }
+  copied0["k"] = Json::number(2.0)
+  assert_eq(copied1["k"], Json::number(1.0))
+  guard shared is Object(source) else { fail("expected shared source") }
+  assert_eq(source["k"], Json::number(1.0))
+}
+
+///|
+test "a sparse wide preview map does not inherit its capacity" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let sparse : Map[String, Json] = Map([], capacity=65536)
+  sparse["first"] = Json::number(1.0)
+  sparse["second"] = Json::object(Map([("leaf", Json::number(2.0))]))
+  let record = Json::object(Map([("payload", Json::object(sparse))]))
+  let (report, ready) = plan.run([record])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(entry) &&
+    entry["details"] is Object(details) &&
+    details["payload"] is Object(preview) &&
+    preview["second"] is Object(leaf) else {
+    fail("expected sparse preview")
+  }
+  assert_eq(preview.keys().to_array(), ["first", "second"])
+  assert_true(preview.capacity() < 65536)
+  assert_eq(preview["first"], Json::number(1.0))
+  assert_eq(leaf["leaf"], Json::number(2.0))
+  assert_eq(sparse["first"], Json::number(1.0))
+  preview["first"] = Json::number(9.0)
+  assert_eq(sparse["first"], Json::number(1.0))
+}
+
+///|
+test "cyclic arrays are rejected across cycle lengths and prefix depths" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  for length in [1, 2, 3, 7, 16, 31, 65] {
+    for prefix in [0, 1, 8, 64, 257] {
+      let ring : Array[Array[Json]] = []
+      for _ in 0..<length {
+        ring.push([])
+      }
+      for i in 0..<length {
+        ring[i].push(Json::array(ring[(i + 1) % length]))
+      }
+      ring[0].push(Json::array(ring[if length == 1 { 0 } else { 1 }]))
+      let mut root : Json = Json::array(ring[0])
+      for _ in 0..<prefix {
+        let outer : Array[Json] = [root]
+        root = Json::array(outer)
+      }
+      let record = Json::object(Map([("payload", root)]))
+      try plan.run([record]) |> ignore catch {
+        @contract.ContractError(message) =>
+          assert_true(message.contains("cyclic"))
+      } noraise {
+        _ => fail("cyclic array preview accepted")
+      }
+    }
+  }
+}
+
+///|
+test "finite prefix chains keep shared DAG previews independent" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let shared : Array[Json] = [Json::number(1.0)]
+  let inner : Array[Json] = [Json::array(shared), Json::array(shared)]
+  let mut root : Json = Json::array(inner)
+  for _ in 0..<64 {
+    let outer : Array[Json] = [root]
+    root = Json::array(outer)
+  }
+  let record = Json::object(Map([("payload", root)]))
+  let snapshot = record.stringify()
+  let (report, ready) = plan.run([record])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(entry) &&
+    entry["details"] is Object(details) else {
+    fail("expected finite preview")
+  }
+  let mut node = details["payload"]
+  for _ in 0..<64 {
+    guard node is Array(chain) && chain.length() == 1 else {
+      fail("expected prefix chain")
+    }
+    node = chain[0]
+  }
+  guard node is Array(pair) &&
+    pair[0] is Array(first) &&
+    pair[1] is Array(second) else {
+    fail("expected shared pair")
+  }
+  first[0] = Json::number(9.0)
+  assert_eq(second[0], Json::number(1.0))
+  assert_eq(shared[0], Json::number(1.0))
+  assert_eq(record.stringify(), snapshot)
+}
