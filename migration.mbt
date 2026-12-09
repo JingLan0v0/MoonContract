@@ -478,7 +478,7 @@ fn detach_preview_fields(
     }
     match value {
       Object(source) =>
-        if source.length() >= 16 && source.capacity() / 4 <= source.length() {
+        if source.capacity() / 4 <= source.length() {
           let target = source.copy()
           tasks.push(PreviewObjectTask(source, target, next_path))
           Json::object(target)

@@ -838,3 +838,36 @@ test "finite prefix chains keep shared DAG previews independent" {
   assert_eq(shared[0], Json::number(1.0))
   assert_eq(record.stringify(), snapshot)
 }
+
+///|
+test "a small sparse preview map keeps scalar and nested fields independent" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let source : Map[String, Json] = Map([], capacity=8)
+  source["first"] = Json::number(1.0)
+  source["second"] = Json::object(Map([("leaf", Json::number(2.0))]))
+  let record = Json::object(Map([("payload", Json::object(source))]))
+  let (report, ready) = plan.run([record])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(entry) &&
+    entry["details"] is Object(details) &&
+    details["payload"] is Object(preview) &&
+    preview["second"] is Object(leaf) else {
+    fail("expected small sparse preview")
+  }
+  assert_eq(preview.keys().to_array(), ["first", "second"])
+  assert_eq(preview["first"], Json::number(1.0))
+  assert_eq(leaf["leaf"], Json::number(2.0))
+  preview["first"] = Json::number(9.0)
+  leaf["leaf"] = Json::number(7.0)
+  assert_eq(source["first"], Json::number(1.0))
+  assert_eq(source["second"], Json::object(Map([("leaf", Json::number(2.0))])))
+}
