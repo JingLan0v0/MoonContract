@@ -1,3 +1,8 @@
+# MoonContract 0.1.56
+
+Published on 2026-12-10. Sparse open-schema validation checks required and declared fields and returns sorted violations without allocating or sorting an unused unknown-field array. Closed-schema unknown-field handling and violation ordering remain unchanged. Six paired process medians changed from about 26.958 to 26.011 ms per 200-record x 512-call batch (about 3.5% less time); the dense closed control remained within noise. Only process medians were retained, not the nine within-process batch values. No general or CLI speedup is claimed.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.55
 
 Published on 2026-12-10. Matching batch-local name-cache entries return the cached sorted names after checking the full original key order, without allocating a redundant key array. Cache construction still copies the raw order before sorting; disabled and short-record paths retain their original allocation and sorting behavior. Values are read from the current record, and key changes disable reuse for that batch. The retained three-run core execute benchmark changed from about 3.684 to 3.472 ms; the rotating-key control changed from about 8.053 to 8.410 ms, while a separate five-run median-only record reversed that control direction. No general or CLI speedup is claimed.
