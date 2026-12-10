@@ -926,3 +926,61 @@ test "empty preview containers are independent across occurrences" {
   assert_eq(empty_map.length(), 0)
   assert_eq(record.stringify(), snapshot)
 }
+
+///|
+test "batch name cache notices a trailing key change and stays correct" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let records : Array[Json] = []
+  for r in 0..<8 {
+    let fields : Map[String, Json] = Map([])
+    for i in 0..<40 {
+      fields["m" + i.to_string()] = Json::number((r * 100 + i).to_double())
+    }
+    records.push(Json::object(fields))
+  }
+  let (first, first_ready) = plan.run(records)
+  assert_true(first_ready)
+  guard first is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(entry) &&
+    entry["details"] is Object(details) else {
+    fail("expected first preview")
+  }
+  assert_eq(details["m0"], Json::number(0.0))
+  assert_eq(details["m39"], Json::number(39.0))
+  guard records[0] is Object(fields) else { fail("expected record fields") }
+  fields.remove("m39")
+  fields["zz"] = Json::number(999.0)
+  let (second, second_ready) = plan.run(records)
+  assert_true(second_ready)
+  guard second is Object(second_batch) &&
+    second_batch["records"] is Array(second_rows) &&
+    second_rows[0] is Object(second_entry) &&
+    second_entry["details"] is Object(second_details) else {
+    fail("expected second preview")
+  }
+  assert_eq(second_details["zz"], Json::number(999.0))
+  assert_eq(second_details["m38"], Json::number(38.0))
+  assert_false(second_details.contains("m39"))
+  guard records[7] is Object(last_fields) else {
+    fail("expected record fields")
+  }
+  last_fields["extra"] = Json::number(7.0)
+  let (third, third_ready) = plan.run(records)
+  assert_true(third_ready)
+  guard third is Object(third_batch) &&
+    third_batch["records"] is Array(third_rows) &&
+    third_rows[7] is Object(third_entry) &&
+    third_entry["details"] is Object(third_details) else {
+    fail("expected third preview")
+  }
+  assert_eq(third_details["extra"], Json::number(7.0))
+  assert_eq(third_details["m0"], Json::number(700.0))
+}

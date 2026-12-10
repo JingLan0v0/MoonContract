@@ -561,33 +561,28 @@ fn BatchNameCache::fallback_names(
   self : BatchNameCache,
   original : Map[String, Json],
 ) -> Array[String] {
+  if !self.disabled {
+    match self.entry {
+      Some((raw, sorted)) => {
+        if raw.length() == original.length() &&
+          keys_match_preview_order(original, raw) {
+          return sorted
+        }
+        self.disabled = true
+        self.entry = None
+      }
+      None => ()
+    }
+  }
   let keys = original.keys().to_array()
-  if self.disabled {
+  if self.disabled || keys.length() < 32 {
     keys.sort()
     return keys
   }
-  match self.entry {
-    Some((raw, sorted)) =>
-      if raw.length() == keys.length() &&
-        keys_match_preview_order(original, raw) {
-        sorted
-      } else {
-        self.disabled = true
-        self.entry = None
-        keys.sort()
-        keys
-      }
-    None =>
-      if keys.length() < 32 {
-        keys.sort()
-        keys
-      } else {
-        let raw = keys.copy()
-        keys.sort()
-        self.entry = Some((raw, keys))
-        keys
-      }
-  }
+  let raw = keys.copy()
+  keys.sort()
+  self.entry = Some((raw, keys))
+  keys
 }
 
 ///|
