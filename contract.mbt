@@ -248,12 +248,23 @@ fn validate_record_fields(
       violations.push({ field: name, reason: "required", })
     }
   }
+  if contract.open {
+    for name, value in values {
+      match contract.fields.get(name) {
+        Some(field) if !accepts_value(field, value) =>
+          violations.push({ field: name, reason: "value_outside_domain", })
+        _ => ()
+      }
+    }
+    violations.sort_by_key(violation => violation.field)
+    return violations
+  }
   let extra : Array[String] = []
   for name, value in values {
     match contract.fields.get(name) {
       Some(field) if !accepts_value(field, value) =>
         violations.push({ field: name, reason: "value_outside_domain", })
-      None if !contract.open => extra.push(name)
+      None => extra.push(name)
       _ => ()
     }
   }

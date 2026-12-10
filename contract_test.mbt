@@ -141,3 +141,111 @@ test "contract decoding retains diagnostic precedence" {
     assert_eq(message, expected)
   }
 }
+
+///|
+test "sparse open validation skips unknown-field collection and keeps order" {
+  let fields : Map[String, Json] = Map([], capacity=64)
+  for i in 0..<64 {
+    let name = "m" + i.to_string()
+    let spec = if i % 16 == 0 {
+      Json::object(
+        Map([
+          ("type", Json::string("int")),
+          ("required", Json::boolean(true)),
+          ("min", Json::number(1.0)),
+          ("max", Json::number(9.0)),
+        ]),
+      )
+    } else {
+      Json::object(Map([("type", Json::string("string"))]))
+    }
+    fields[name] = spec
+  }
+  let open = @contract.parse_contract(
+    Json::object(
+      Map([("open", Json::boolean(true)), ("fields", Json::object(fields))]),
+    ),
+  )
+  let accepted = Json::object(
+    Map([
+      ("m0", Json::number(5.0)),
+      ("m16", Json::number(7.0)),
+      ("m32", Json::number(3.0)),
+      ("m48", Json::number(1.0)),
+      ("m1", Json::string("ok")),
+      ("meta_a", Json::string("x")),
+      ("meta_b", Json::string("y")),
+    ]),
+  )
+  assert_eq(@contract.validate(open, accepted).length(), 0)
+  let broken = Json::object(
+    Map([
+      ("m0", Json::number(0.0)),
+      ("m16", Json::number(5.0)),
+      ("zz", Json::string("ignored")),
+    ]),
+  )
+  assert_eq(@contract.validate(open, broken).map(v => (v.field, v.reason)), [
+    ("m0", "value_outside_domain"),
+    ("m32", "required"),
+    ("m48", "required"),
+  ])
+  let closed = @contract.parse_contract(
+    Json::object(
+      Map([("open", Json::boolean(false)), ("fields", Json::object(fields))]),
+    ),
+  )
+  let surplus = Json::object(
+    Map([
+      ("m0", Json::number(5.0)),
+      ("m16", Json::number(5.0)),
+      ("m32", Json::number(5.0)),
+      ("m48", Json::number(5.0)),
+      ("zeta", Json::string("z")),
+      ("alpha", Json::string("a")),
+    ]),
+  )
+  assert_eq(
+    sorted_violation_pairs(
+      @contract.validate(closed, surplus).map(v => (v.field, v.reason)),
+    ),
+    sorted_violation_pairs([
+      ("zeta", "unknown_field"),
+      ("alpha", "unknown_field"),
+    ]),
+  )
+  let mixed = Json::object(
+    Map([
+      ("m0", Json::number(0.0)),
+      ("zzz", Json::string("x")),
+      ("aaa", Json::string("y")),
+    ]),
+  )
+  let mixed_actual = @contract.validate(closed, mixed)
+  assert_eq(
+    sorted_violation_pairs(mixed_actual.map(v => (v.field, v.reason))),
+    sorted_violation_pairs([
+      ("m0", "value_outside_domain"),
+      ("m16", "required"),
+      ("m32", "required"),
+      ("m48", "required"),
+      ("zzz", "unknown_field"),
+      ("aaa", "unknown_field"),
+    ]),
+  )
+  let reasons = mixed_actual.map(v => v.reason)
+  assert_eq(reasons.length(), 6)
+  assert_eq(reasons[4], "unknown_field")
+  assert_eq(reasons[5], "unknown_field")
+}
+
+///|
+fn sorted_violation_pairs(
+  pairs : Array[(String, String)],
+) -> Array[(String, String)] {
+  pairs.sort_by_key(pair => {
+    let (field, _) = pair
+    field
+  })
+  pairs
+}
