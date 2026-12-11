@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.57 publication on 2026-12-11
+
+Single-value string enums compare against their private sorted value after checking the input string type. Multi-value enums retain map membership. Enum parsing, snapshots, nullability, case-sensitive Unicode matching and violation ordering remain unchanged. The recorded singleton-enum validation batch median changed from about 85.14255 to 58.86425 ms; the multi-value control was about 1.10% slower within its observed spread. No general or CLI speedup is claimed.
+
+The release source `ec947cd63a1581763fd1a33b21b8a9a40456425a` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/48707945220).
+The verified [51-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.57.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.57) and registry SHA-256 `18c039b1c8faf1a7c1a5c8d2a1f107bf1ba620fc0466b7c246149737e95e3651`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.56 publication on 2026-12-10
 
 Sparse open-schema validation checks required and declared fields and returns sorted violations without allocating or sorting an unused unknown-field array. Closed-schema unknown-field handling and violation ordering remain unchanged. Six paired process medians changed from about 26.958 to 26.011 ms per 200-record x 512-call batch (about 3.5% less time); the dense closed control remained within noise. Only process medians were retained, not the nine within-process batch values. No general or CLI speedup is claimed.

@@ -1,3 +1,8 @@
+# MoonContract 0.1.57
+
+Published on 2026-12-11. Single-value string enums compare against their private sorted value after checking the input string type. Multi-value enums retain map membership. Enum parsing, snapshots, nullability, case-sensitive Unicode matching and violation ordering remain unchanged. The recorded singleton-enum validation batch median changed from about 85.14255 to 58.86425 ms; the multi-value control was about 1.10% slower within its observed spread. No general or CLI speedup is claimed.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.56
 
 Published on 2026-12-10. Sparse open-schema validation checks required and declared fields and returns sorted violations without allocating or sorting an unused unknown-field array. Closed-schema unknown-field handling and violation ordering remain unchanged. Six paired process medians changed from about 26.958 to 26.011 ms per 200-record x 512-call batch (about 3.5% less time); the dense closed control remained within noise. Only process medians were retained, not the nine within-process batch values. No general or CLI speedup is claimed.
