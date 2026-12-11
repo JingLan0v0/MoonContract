@@ -217,7 +217,16 @@ fn accepts(domain : Domain, value : Json) -> Bool {
   match domain {
     Integer(low, high) => integer_value(value, low~, high~) is Some(_)
     Text(None) => value is String(_)
-    Text(Some(allowed)) => value is String(s) && allowed.members.contains(s)
+    Text(Some(allowed)) =>
+      if value is String(s) {
+        if allowed.sorted.length() == 1 {
+          s == allowed.sorted[0]
+        } else {
+          allowed.members.contains(s)
+        }
+      } else {
+        false
+      }
     Flag => value is (True | False)
   }
 }

@@ -249,3 +249,102 @@ fn sorted_violation_pairs(
   })
   pairs
 }
+
+///|
+fn single_value_schema(nullable : Bool) -> @contract.Contract raise {
+  let fields : Map[String, Json] = Map([], capacity=64)
+  for i in 0..<64 {
+    let name = "f" + i.to_string()
+    let allowed = Json::array([Json::string("v" + i.to_string())])
+    let spec = if nullable {
+      Json::object(
+        Map([
+          ("type", Json::string("string")),
+          ("allowed", allowed),
+          ("nullable", Json::boolean(true)),
+        ]),
+      )
+    } else {
+      Json::object(
+        Map([("type", Json::string("string")), ("allowed", allowed)]),
+      )
+    }
+    fields[name] = spec
+  }
+  @contract.parse_contract(
+    Json::object(Map([("fields", Json::object(fields))])),
+  )
+}
+
+///|
+fn single_value_record(replacement~ : (Int32, Json)? = None) -> Json {
+  let fields : Map[String, Json] = Map([], capacity=64)
+  for i in 0..<64 {
+    let value = match replacement {
+      Some((index, raw)) if index == i => raw
+      _ => Json::string("v" + i.to_string())
+    }
+    fields["f" + i.to_string()] = value
+  }
+  Json::object(fields)
+}
+
+///|
+test "single-value string enums keep exact text semantics and nullable handling" {
+  let schema = single_value_schema(false)
+  assert_true(@contract.validate(schema, single_value_record()).is_empty())
+  let wrong = @contract.validate(
+    schema,
+    single_value_record(replacement=Some((37, Json::string("V37")))),
+  )
+  assert_eq(wrong.map(v => (v.field, v.reason)), [
+    ("f37", "value_outside_domain"),
+  ])
+  let null_schema = single_value_schema(true)
+  assert_true(@contract.validate(null_schema, single_value_record()).is_empty())
+  let nulls = @contract.validate(
+    null_schema,
+    single_value_record(replacement=Some((10, Json::null()))),
+  )
+  assert_true(nulls.is_empty())
+  let rejected_null = @contract.validate(
+    schema,
+    single_value_record(replacement=Some((10, Json::null()))),
+  )
+  assert_eq(rejected_null.map(v => (v.field, v.reason)), [
+    ("f10", "value_outside_domain"),
+  ])
+}
+
+///|
+test "multi-value string enums keep the member lookup semantics" {
+  let fields : Map[String, Json] = Map([], capacity=64)
+  for i in 0..<64 {
+    let name = "f" + i.to_string()
+    let allowed : Array[Json] = Array::makei(16, k => {
+      Json::string("v" + i.to_string() + "-" + k.to_string())
+    })
+    fields[name] = Json::object(
+      Map([("type", Json::string("string")), ("allowed", Json::array(allowed))]),
+    )
+  }
+  let schema = @contract.parse_contract(
+    Json::object(Map([("fields", Json::object(fields))])),
+  )
+  let record = Json::object(
+    Map(
+      Array::makei(64, i => {
+        ("f" + i.to_string(), Json::string("v" + i.to_string() + "-15"))
+      }),
+    ),
+  )
+  assert_true(@contract.validate(schema, record).is_empty())
+  let wrong = Json::object(
+    Map(
+      Array::makei(64, i => {
+        ("f" + i.to_string(), Json::string("v" + i.to_string() + "-16"))
+      }),
+    ),
+  )
+  assert_eq(@contract.validate(schema, wrong).length(), 64)
+}
