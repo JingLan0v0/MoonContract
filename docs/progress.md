@@ -1,3 +1,8 @@
+# MoonContract 0.1.58
+
+Published on 2026-12-12. Copy an unchanged map directly when its keys are in preview order and it passes the capacity guard. Nested previews still detach from inputs. In local release JS trials of 115 rehearsals of 192 ordered records, medians changed from 62.52 to 44.86 ms at 24 fields and from 78.37 to 46.83 ms at 40 fields. Shuffled, changing-key and mixed-width controls varied by +0.20% to +1.59%. No general speedup is claimed.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.57
 
 Published on 2026-12-11. Single-value string enums compare against their private sorted value after checking the input string type. Multi-value enums retain map membership. Enum parsing, snapshots, nullability, case-sensitive Unicode matching and violation ordering remain unchanged. The recorded singleton-enum validation batch median changed from about 85.14255 to 58.86425 ms; the multi-value control was about 1.10% slower within its observed spread. No general or CLI speedup is claimed.

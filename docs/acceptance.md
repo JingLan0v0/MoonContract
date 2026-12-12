@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.58 publication on 2026-12-12
+
+Copy an unchanged map directly when its keys are in preview order and it passes the capacity guard. Nested previews still detach from inputs. In local release JS trials of 115 rehearsals of 192 ordered records, medians changed from 62.52 to 44.86 ms at 24 fields and from 78.37 to 46.83 ms at 40 fields. Shuffled, changing-key and mixed-width controls varied by +0.20% to +1.59%. No general speedup is claimed.
+
+The release source `b4c97feb966ed00663435750fa19c162ef21c995` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/48932332935).
+The verified [51-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.58.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.58) and registry SHA-256 `25c588fec77fece77922ba2a98fc97c72c85617e7126ba1600d14d18c5ce3eeb`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.57 publication on 2026-12-11
 
 Single-value string enums compare against their private sorted value after checking the input string type. Multi-value enums retain map membership. Enum parsing, snapshots, nullability, case-sensitive Unicode matching and violation ordering remain unchanged. The recorded singleton-enum validation batch median changed from about 85.14255 to 58.86425 ms; the multi-value control was about 1.10% slower within its observed spread. No general or CLI speedup is claimed.
