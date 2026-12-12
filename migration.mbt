@@ -674,7 +674,14 @@ fn apply_batch(
         names
       }
       let capacity = (original_names.length() - drops.length()).max(0)
-      let changed : Map[String, Json] = Map([], capacity~)
+      let reuse_order = !needs_migration &&
+        keys_match_preview_order(original, original_names) &&
+        original.capacity() / 4 <= original.length()
+      let changed : Map[String, Json] = if reuse_order {
+        original.copy()
+      } else {
+        Map([], capacity~)
+      }
       if needs_migration {
         let skip_unrelated = rewrite_fields.length() <
           original_names.length() / 2
@@ -734,7 +741,7 @@ fn apply_batch(
             changed[name] = defaults[name]
           }
         }
-      } else {
+      } else if !reuse_order {
         for name in original_names {
           changed[name] = original[name]
         }
