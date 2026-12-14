@@ -6,7 +6,46 @@ pub(all) suberror ContractError {
 ///|
 priv struct EnumValues {
   sorted : Array[String]
-  members : Map[String, Bool]
+  lookups : Array[Int32]
+  members : Array[Map[String, Unit]?]
+}
+
+///|
+fn EnumValues::from_sorted(sorted : Array[String]) -> EnumValues {
+  { sorted, lookups: [0], members: [None], }
+}
+
+///|
+fn EnumValues::contains(self : EnumValues, value : String) -> Bool {
+  match self.members[0] {
+    Some(members) => members.contains(value)
+    None => {
+      let values = self.sorted
+      let mut low = 0
+      let mut high = values.length()
+      let mut found = false
+      while low < high && !found {
+        let middle = (low + high) / 2
+        let candidate = values[middle]
+        if candidate == value {
+          found = true
+        } else if candidate < value {
+          low = middle + 1
+        } else {
+          high = middle
+        }
+      }
+      self.lookups[0] = self.lookups[0] + 1
+      if self.lookups[0] >= 64 {
+        let members : Map[String, Unit] = Map([], capacity=values.length())
+        for item in values {
+          members[item] = ()
+        }
+        self.members[0] = Some(members)
+      }
+      found
+    }
+  }
 }
 
 ///|
@@ -111,14 +150,12 @@ fn enum_values(value : Json?) -> EnumValues? raise ContractError {
     s
   })
   sorted.sort()
-  let members : Map[String, Bool] = Map([], capacity=sorted.length())
-  for i, name in sorted {
-    if i > 0 && name == sorted[i - 1] {
+  for i in 1..<sorted.length() {
+    if sorted[i - 1] == sorted[i] {
       raise ContractError(invalid)
     }
-    members[name] = true
   }
-  Some({ sorted, members, })
+  Some(EnumValues::from_sorted(sorted))
 }
 
 ///|
@@ -222,7 +259,7 @@ fn accepts(domain : Domain, value : Json) -> Bool {
         if allowed.sorted.length() == 1 {
           s == allowed.sorted[0]
         } else {
-          allowed.members.contains(s)
+          allowed.contains(s)
         }
       } else {
         false

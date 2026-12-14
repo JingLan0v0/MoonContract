@@ -23,7 +23,7 @@ fn sample(domain : Domain) -> Json {
 ///|
 fn outside_enum(values : EnumValues) -> Json {
   let mut s = ""
-  while values.members.contains(s) {
+  while values.contains(s) {
     s = s + "x"
   }
   Json::string(s)
@@ -50,7 +50,7 @@ fn difference(source_field : Field, target_field : Field) -> Json? {
       let allowed = new.sorted
       if values.length() * 4 <= allowed.length() {
         for value in values {
-          if !new.members.contains(value) {
+          if !new.contains(value) {
             return Some(Json::string(value))
           }
         }
