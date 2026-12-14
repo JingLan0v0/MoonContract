@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.59 publication on 2026-12-14
+
+Enum validation searches the canonical values and builds a member index on demand after 64 lookups. Local JS Release medians over five alternating groups moved from 0.1633 to 0.1062 ms for the wide enum comparison fixture. Repeated validation on an already parsed contract with 32 common-prefix members stayed within A/A variation after warmup. These are fixture-specific measurements.
+
+The release source `2f3ea65d2f4665e9e8bb273f90e25f67b5ed07e1` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/49240469012).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.59.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.59) and registry SHA-256 `4c6a135880834e55ddff01f0463ed0018636e3c1662889747a4ab7d8598de149`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.58 publication on 2026-12-12
 
 Copy an unchanged map directly when its keys are in preview order and it passes the capacity guard. Nested previews still detach from inputs. In local release JS trials of 115 rehearsals of 192 ordered records, medians changed from 62.52 to 44.86 ms at 24 fields and from 78.37 to 46.83 ms at 40 fields. Shuffled, changing-key and mixed-width controls varied by +0.20% to +1.59%. No general speedup is claimed.

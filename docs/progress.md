@@ -1,3 +1,8 @@
+# MoonContract 0.1.59
+
+Published on 2026-12-14. Enum validation searches the canonical values and builds a member index on demand after 64 lookups. Local JS Release medians over five alternating groups moved from 0.1633 to 0.1062 ms for the wide enum comparison fixture. Repeated validation on an already parsed contract with 32 common-prefix members stayed within A/A variation after warmup. These are fixture-specific measurements.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.58
 
 Published on 2026-12-12. Copy an unchanged map directly when its keys are in preview order and it passes the capacity guard. Nested previews still detach from inputs. In local release JS trials of 115 rehearsals of 192 ordered records, medians changed from 62.52 to 44.86 ms at 24 fields and from 78.37 to 46.83 ms at 40 fields. Shuffled, changing-key and mixed-width controls varied by +0.20% to +1.59%. No general speedup is claimed.
