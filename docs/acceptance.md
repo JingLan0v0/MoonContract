@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.60 publication on 2026-12-15
+
+Remap preparation checks text domains directly and copies appropriately sized choice maps while retaining independent ownership. On the local 64-field JS Release fixture four alternating process pairs found about 16% lower paired median prepare-plus-run time, with identical reports. Repeated execution of an already prepared plan stayed within A/A variation.
+
+The release source `b5d228b04e373eb982730abbf3872180299c2846` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/49459406855).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.60.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.60) and registry SHA-256 `3cef80827931f1c65d3779affa0c09d281ac94679dcce53d11f27fd779aafde0`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.59 publication on 2026-12-14
 
 Enum validation searches the canonical values and builds a member index on demand after 64 lookups. Local JS Release medians over five alternating groups moved from 0.1633 to 0.1062 ms for the wide enum comparison fixture. Repeated validation on an already parsed contract with 32 common-prefix members stayed within A/A variation after warmup. These are fixture-specific measurements.

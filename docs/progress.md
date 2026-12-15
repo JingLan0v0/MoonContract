@@ -1,3 +1,8 @@
+# MoonContract 0.1.60
+
+Published on 2026-12-15. Remap preparation checks text domains directly and copies appropriately sized choice maps while retaining independent ownership. On the local 64-field JS Release fixture four alternating process pairs found about 16% lower paired median prepare-plus-run time, with identical reports. Repeated execution of an already prepared plan stayed within A/A variation.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.59
 
 Published on 2026-12-14. Enum validation searches the canonical values and builds a member index on demand after 64 lookups. Local JS Release medians over five alternating groups moved from 0.1633 to 0.1062 ms for the wide enum comparison fixture. Repeated validation on an already parsed contract with 32 common-prefix members stayed within A/A variation after warmup. These are fixture-specific measurements.
