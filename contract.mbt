@@ -149,7 +149,16 @@ fn enum_values(value : Json?) -> EnumValues? raise ContractError {
     }
     s
   })
-  sorted.sort()
+  let mut ordered = true
+  for i in 1..<sorted.length() {
+    if sorted[i - 1] > sorted[i] {
+      ordered = false
+      break
+    }
+  }
+  if !ordered {
+    sorted.sort()
+  }
   for i in 1..<sorted.length() {
     if sorted[i - 1] == sorted[i] {
       raise ContractError(invalid)
@@ -219,7 +228,11 @@ pub fn parse_json(source : String) -> Json raise ContractError {
 ///|
 pub fn parse_contract(value : Json) -> Contract raise ContractError {
   let obj = object(value, "contract")
-  keys(obj, ["fields", "open"])
+  for key in obj.keys() {
+    if key != "fields" && key != "open" {
+      raise ContractError("unknown key " + key)
+    }
+  }
   guard obj.get("fields") is Some(Object(declarations)) &&
     declarations.length() <= 64 else {
     raise ContractError("fields must be an object containing at most 64 fields")
@@ -232,7 +245,16 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
     }
     names.push(name)
   }
-  names.sort()
+  let mut ordered_names = true
+  for i in 1..<names.length() {
+    if names[i - 1].compare(names[i]) > 0 {
+      ordered_names = false
+      break
+    }
+  }
+  if !ordered_names {
+    names.sort()
+  }
   let ordered = names.map(name => {
     let field = decode_field(declarations[name]) catch {
       ContractError(message) => raise ContractError(name + ": " + message)

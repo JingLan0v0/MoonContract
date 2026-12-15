@@ -35,15 +35,16 @@ fn read_remaps(
   drops : Map[String, Bool],
 ) -> Map[String, Map[String, Json]] raise ContractError {
   let remaps = optional_object(raw, "remap")
-  if remaps.length() > 64 {
+  let remap_count = remaps.length()
+  if remap_count > 64 {
     raise ContractError("remap accepts at most 64 fields")
   }
-  let validated : Map[String, Map[String, Json]] = if remaps.length() >= 8 {
-    Map([], capacity=remaps.length())
+  let validated : Map[String, Map[String, Json]] = if remap_count >= 8 {
+    Map([], capacity=remap_count)
   } else {
     Map([])
   }
-  for name in remaps.keys() {
+  for name, raw_choices in remaps {
     if drops.contains(name) {
       raise ContractError("cannot drop and remap the same field: " + name)
     }
@@ -54,7 +55,7 @@ fn read_remaps(
         "remap must name a retained or renamed source field: " + name,
       )
     }
-    guard remaps[name] is Object(choices) &&
+    guard raw_choices is Object(choices) &&
       choices.length() > 0 &&
       choices.length() <= 32 else {
       raise ContractError("remap field must contain 1..32 choices: " + name)
@@ -103,12 +104,14 @@ fn read_factors(
   drops : Map[String, Bool],
 ) -> Map[String, Int32] raise ContractError {
   let spec = optional_object(raw, operation)
-  if spec.length() > 64 {
+  let factor_count = spec.length()
+  if factor_count > 64 {
     raise ContractError(operation + " accepts at most 64 fields")
   }
-  let factors : Map[String, Int32] = Map([])
+  let factors : Map[String, Int32] = Map([], capacity=factor_count)
+  let has_drops = !drops.is_empty()
   for name, value in spec {
-    if drops.contains(name) {
+    if has_drops && drops.contains(name) {
       raise ContractError(
         "cannot drop and " + operation + " the same field: " + name,
       )
@@ -149,10 +152,10 @@ fn read_migration(
   if renames.length() > 64 || defaults.length() > 64 {
     raise ContractError("migration accepts at most 64 renames and 64 defaults")
   }
-  let moves : Map[String, String] = Map([])
-  let destinations : Map[String, Bool] = Map([])
-  for name in renames.keys() {
-    guard renames[name] is String(dest) &&
+  let moves : Map[String, String] = Map([], capacity=renames.length())
+  let destinations : Map[String, Bool] = Map([], capacity=renames.length())
+  for name, raw_dest in renames {
+    guard raw_dest is String(dest) &&
       name != dest &&
       (source.open || source.fields.contains(name)) &&
       target.fields.contains(dest) else {
@@ -161,15 +164,16 @@ fn read_migration(
         name,
       )
     }
-    if destinations.contains(dest) && !merge_equal_renames {
+    let known_destinations = destinations.length()
+    destinations[dest] = true
+    if destinations.length() == known_destinations && !merge_equal_renames {
       raise ContractError("duplicate rename destination: " + dest)
     }
     moves[name] = dest
-    destinations[dest] = true
   }
-  for name in defaults.keys() {
+  for name, default_value in defaults {
     guard target.fields.get(name) is Some(field) &&
-      accepts_value(field, defaults[name]) else {
+      accepts_value(field, default_value) else {
       raise ContractError(
         "default must match its declared target field: " + name,
       )
@@ -191,8 +195,13 @@ fn read_migration(
       )
     }
   }
-  let drops : Map[String, Bool] = Map([])
-  if spec.get("drop") is Some(drop) {
+  let raw_drop = spec.get("drop")
+  let drop_capacity = match raw_drop {
+    Some(Array(names)) => names.length().min(64)
+    _ => 0
+  }
+  let drops : Map[String, Bool] = Map([], capacity=drop_capacity)
+  if raw_drop is Some(drop) {
     guard drop is Array(names) && names.length() <= 64 else {
       raise ContractError("drop must be an array of at most 64 field names")
     }
@@ -202,13 +211,14 @@ fn read_migration(
         (!target.fields.contains(name) || destinations.contains(name)) else {
         raise ContractError("drop must name a retired source field")
       }
-      if moves.contains(name) {
+      if !moves.is_empty() && moves.contains(name) {
         raise ContractError("cannot drop and rename the same field: " + name)
       }
-      if drops.contains(name) {
+      let known_drops = drops.length()
+      drops[name] = true
+      if drops.length() == known_drops {
         raise ContractError("duplicate drop field: " + name)
       }
-      drops[name] = true
     }
   }
   let remaps = read_remaps(spec.get("remap"), source, target, moves, drops)
@@ -228,15 +238,19 @@ fn read_migration(
     moves,
     drops,
   )
-  let numbers : Map[String, NumberConversion] = Map([])
+  let numbers : Map[String, NumberConversion] = Map(
+    [],
+    capacity=scales.length() + divisors.length(),
+  )
   for name, factor in scales {
     numbers[name] = Multiply(factor)
   }
   for name, divisor in divisors {
-    if numbers.contains(name) {
+    let known_numbers = numbers.length()
+    numbers[name] = Divide(divisor)
+    if numbers.length() == known_numbers {
       raise ContractError("cannot scale and divide the same field: " + name)
     }
-    numbers[name] = Divide(divisor)
   }
   {
     renames: moves,
@@ -293,12 +307,15 @@ fn unchanged_target_contract(source : Contract, target : Contract) -> Contract? 
   if target.ordered.length() <= 2 {
     return None
   }
-  if !target.open &&
-    (
-      source.open ||
-      source.ordered.any(entry => !target.fields.contains(entry.0))
-    ) {
-    return None
+  if !target.open {
+    if source.open {
+      return None
+    }
+    for entry in source.ordered {
+      if !target.fields.contains(entry.0) {
+        return None
+      }
+    }
   }
   let ordered = target.ordered.filter(entry => {
     let (name, next) = entry
@@ -328,12 +345,15 @@ pub fn prepare_rehearsal(
   migration : Json,
 ) -> Rehearsal raise ContractError {
   let rules = read_migration(migration, source, target)
-  let default_names : Array[String] = []
-  for name in rules.defaults.keys() {
-    default_names.push(name)
-  }
+  let default_names : Array[String] = rules.defaults.keys().to_array()
   default_names.sort()
-  let rewrite_fields : Map[String, Bool] = Map([])
+  let rewrite_fields : Map[String, Bool] = Map(
+    [],
+    capacity=rules.renames.length() +
+      rules.drops.length() +
+      rules.remaps.length() +
+      rules.numbers.length(),
+  )
   for
     keys in [
       rules.renames.keys(),
@@ -347,11 +367,14 @@ pub fn prepare_rehearsal(
   }
   let affected_names = rewrite_fields.keys().to_array()
   let null_replacement_names = rules.null_replacements.keys().to_array()
-  for names in [rules.renames.values(), null_replacement_names.iter()] {
-    for name in names {
-      if !rewrite_fields.contains(name) {
-        rewrite_fields[name] = false
-      }
+  for name in rules.renames.values() {
+    if !rewrite_fields.contains(name) {
+      rewrite_fields[name] = false
+    }
+  }
+  for name in null_replacement_names {
+    if !rewrite_fields.contains(name) {
+      rewrite_fields[name] = false
     }
   }
   let complete_source_names = if source.open {
@@ -362,9 +385,13 @@ pub fn prepare_rehearsal(
   let diagnostic_names = if !target.open {
     []
   } else if complete_source_names is Some(names) {
-    names.filter(name => {
-      target.fields.contains(name) || rules.renames.contains(name)
-    })
+    let selected : Array[String] = []
+    for name in names {
+      if target.fields.contains(name) || rules.renames.contains(name) {
+        selected.push(name)
+      }
+    }
+    selected
   } else {
     let names : Map[String, Bool] = Map([])
     for name in target.fields.keys() {
@@ -374,7 +401,9 @@ pub fn prepare_rehearsal(
       names[name] = true
     }
     let ordered = names.keys().to_array()
-    ordered.sort()
+    if ordered.length() > 1 {
+      ordered.sort()
+    }
     ordered
   }
   {
@@ -582,11 +611,15 @@ fn BatchNameCache::fallback_names(
   }
   let keys = original.keys().to_array()
   if self.disabled || keys.length() < 32 {
-    keys.sort()
+    if keys.length() > 1 {
+      keys.sort()
+    }
     return keys
   }
   let raw = keys.copy()
-  keys.sort()
+  if keys.length() > 1 {
+    keys.sort()
+  }
   self.entry = Some((raw, keys))
   keys
 }
@@ -619,11 +652,13 @@ fn apply_batch(
     numbers,
   } = rules
   let has_renames = !renames.is_empty()
+  let has_drops = !drops.is_empty()
   let cache_open_names = include_values &&
     source.open &&
     target.open &&
     records.length() >= 8
   let mut name_cache : BatchNameCache? = None
+  let has_remaps = !remaps.is_empty()
   let mut passed = 0
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
@@ -660,7 +695,13 @@ fn apply_batch(
         if complete_order is Some(_) {
           diagnostic_names
         } else {
-          diagnostic_names.filter(name => original.contains(name))
+          let selected : Array[String] = []
+          for name in diagnostic_names {
+            if original.contains(name) {
+              selected.push(name)
+            }
+          }
+          selected
         }
       } else if complete_order is Some(names) {
         names
@@ -696,7 +737,7 @@ fn apply_batch(
             changed[name] = original[name]
             continue
           }
-          if drops.contains(name) {
+          if has_drops && drops.contains(name) {
             continue
           }
           let to = if has_renames {
@@ -724,11 +765,13 @@ fn apply_batch(
                 }
                 None => value
               }
-            String(label) =>
-              match remaps.get(name) {
+            String(label) => {
+              let choices_map = if has_remaps { remaps.get(name) } else { None }
+              match choices_map {
                 Some(choices) => choices.get(label).unwrap_or(value)
                 None => value
               }
+            }
             _ => value
           }
           if previous is Some(existing) {

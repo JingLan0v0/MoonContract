@@ -35,6 +35,32 @@ test "sorted enum scan retains the first missing value and accepts supersets" {
 }
 
 ///|
+test "wide enum membership keeps the last hit and the first missing witness" {
+  let names : Array[String] = []
+  for i in 0..<31 {
+    names.push("service.account.permission." + (i + 100).to_string())
+  }
+  names.push("service.account.permission.zz")
+  let target = @contract.parse_contract(enum_contract(names))
+  let last = @contract.parse_contract(
+    enum_contract(["service.account.permission.zz"]),
+  )
+  assert_true(@contract.compare(last, target).is_empty())
+  for
+    missing in [
+      "service.account.permission.000", "service.account.permission.zzz",
+    ] {
+    let source = @contract.parse_contract(enum_contract([missing]))
+    let findings = @contract.compare(source, target)
+    assert_eq(findings.length(), 1)
+    assert_eq(
+      findings[0].witness,
+      @contract.parse_json("{\"mode\":\"" + missing + "\"}"),
+    )
+  }
+}
+
+///|
 test "editing one witness leaves the other required fields and records intact" {
   let original =
     #|{"fields":{"port":{"type":"int","required":true,"min":1,"max":9},"safe":{"type":"bool","required":true}}}

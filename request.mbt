@@ -32,7 +32,7 @@ pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
         raise ContractError("compare requires source and target")
       }
       let source = parse_contract(a)
-      let target = parse_contract(b)
+      let target = if physical_equal(a, b) { source } else { parse_contract(b) }
       let forward = compare(source, target)
       if mode == "compare" {
         (compatibility(forward), forward.is_empty())
