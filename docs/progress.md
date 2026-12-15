@@ -1,3 +1,8 @@
+# MoonContract 0.1.61
+
+Published on 2026-12-15. This release reduces repeated work in contract parsing and migration preparation, and retains binary membership checks when widening a smaller enum. The selected 1-to-32 enum comparison and ordinary enum fixture both ran faster than 0.1.60 in three paired local JS Release comparisons. The compared requests produced identical reports.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.60
 
 Published on 2026-12-15. Remap preparation checks text domains directly and copies appropriately sized choice maps while retaining independent ownership. On the local 64-field JS Release fixture four alternating process pairs found about 16% lower paired median prepare-plus-run time, with identical reports. Repeated execution of an already prepared plan stayed within A/A variation.

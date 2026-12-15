@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.61 publication on 2026-12-15
+
+This release reduces repeated work in contract parsing and migration preparation, and retains binary membership checks when widening a smaller enum. The selected 1-to-32 enum comparison and ordinary enum fixture both ran faster than 0.1.60 in three paired local JS Release comparisons. The compared requests produced identical reports.
+
+The release source `807830b7a9c80ac741bc9b94408fbb62409b5645` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/49552514201).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.61.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.61) and registry SHA-256 `d5968c206705a06c3e285175348bb329c5ef893358a4e4ace2fd532d8a7d9775`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.60 publication on 2026-12-15
 
 Remap preparation checks text domains directly and copies appropriately sized choice maps while retaining independent ownership. On the local 64-field JS Release fixture four alternating process pairs found about 16% lower paired median prepare-plus-run time, with identical reports. Repeated execution of an already prepared plan stayed within A/A variation.
