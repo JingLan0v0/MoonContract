@@ -303,6 +303,108 @@ test "prepared remaps retain validated entries after the caller edits the rules"
 }
 
 ///|
+test "string remap validation keeps domain checks and sparse choices isolated" {
+  let open_schema = @contract.parse_contract(
+    @contract.parse_json("{\"fields\":{\"mode\":{\"type\":\"string\"}}}"),
+  )
+  let open_plan = @contract.prepare_rehearsal(
+    open_schema,
+    open_schema,
+    @contract.parse_json("{\"remap\":{\"mode\":{\"old\":\"new\"}}}"),
+  )
+  let (open_report, open_ready) = open_plan.run([
+    @contract.parse_json("{\"mode\":\"old\"}"),
+  ])
+  assert_true(open_ready)
+  guard open_report is Object(summary) &&
+    summary["records"] is Array(rows) &&
+    rows[0] is Object(row) &&
+    row["details"] is Object(details) else {
+    fail("expected open string remap preview")
+  }
+  assert_eq(details["mode"], Json::string("new"))
+  let source = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"mode\":{\"type\":\"string\",\"allowed\":[\"only\",\"two\"]}}}",
+    ),
+  )
+  let target = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"mode\":{\"type\":\"string\",\"nullable\":true,\"allowed\":[\"one\"]}}}",
+    ),
+  )
+  let plan = @contract.prepare_rehearsal(
+    source,
+    target,
+    @contract.parse_json(
+      "{\"remap\":{\"mode\":{\"only\":\"one\",\"two\":null}}}",
+    ),
+  )
+  let (report, ready) = plan.run(
+    [@contract.parse_json("{\"mode\":\"two\"}")],
+    diagnostics=false,
+  )
+  assert_true(ready)
+  guard report is Object(summary) &&
+    summary["records"] is Array(rows) &&
+    rows[0] is Object(row) &&
+    row["details"] is Object(details) else {
+    fail("expected enumerated string remap preview")
+  }
+  assert_eq(details["mode"], Json::null())
+  for
+    (bad, expected) in [
+      (
+        "{\"remap\":{\"mode\":{\"three\":\"one\"}}}", "remap key must be a valid source choice: mode",
+      ),
+      (
+        "{\"remap\":{\"mode\":{\"only\":\"bad\"}}}", "remap value must be a valid target choice: mode",
+      ),
+    ] {
+    try
+      @contract.prepare_rehearsal(source, target, @contract.parse_json(bad))
+      |> ignore
+    catch {
+      @contract.ContractError(message) => assert_eq(message, expected)
+    } noraise {
+      _ => fail("invalid remap accepted")
+    }
+  }
+  let int_schema = @contract.parse_contract(
+    @contract.parse_json("{\"fields\":{\"count\":{\"type\":\"int\"}}}"),
+  )
+  try
+    @contract.prepare_rehearsal(
+      int_schema,
+      int_schema,
+      @contract.parse_json("{\"remap\":{\"count\":{\"1\":\"2\"}}}"),
+    )
+    |> ignore
+  catch {
+    @contract.ContractError(message) =>
+      assert_eq(message, "remap key must be a valid source choice: count")
+  } noraise {
+    _ => fail("integer remap key accepted")
+  }
+  let sparse : Map[String, Json] = Map([], capacity=65536)
+  for i in 0..<8 {
+    sparse["old-" + i.to_string()] = Json::string("new-" + i.to_string())
+  }
+  let sparse_plan = @contract.prepare_rehearsal(
+    open_schema,
+    open_schema,
+    Json::object(
+      Map([("remap", Json::object(Map([("mode", Json::object(sparse))])))]),
+    ),
+  )
+  let records = [@contract.parse_json("{\"mode\":\"old-3\"}")]
+  let expected = sparse_plan.run(records)
+  sparse["old-3"] = Json::string("caller change")
+  assert_eq(sparse_plan.run(records), expected)
+  assert_true(expected.1)
+}
+
+///|
 test "open wide batch reuses sorted names without caching values" {
   let mut text = "{\"mode\":\"rehearse\",\"source\":{\"open\":true,\"fields\":{\"id\":{\"type\":\"int\"}}},\"target\":{\"open\":true,\"fields\":{\"new_id\":{\"type\":\"int\",\"required\":true,\"min\":0,\"max\":1000000}}},\"migration\":{\"rename\":{\"id\":\"new_id\"}},\"records\":["
   for r in 0..<8 {

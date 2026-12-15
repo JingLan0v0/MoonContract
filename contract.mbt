@@ -278,6 +278,20 @@ fn accepts_value(field : Field, value : Json) -> Bool {
 }
 
 ///|
+fn accepts_text(domain : Domain, value : String) -> Bool {
+  match domain {
+    Text(None) => true
+    Text(Some(allowed)) =>
+      if allowed.sorted.length() == 1 {
+        value == allowed.sorted[0]
+      } else {
+        allowed.contains(value)
+      }
+    _ => false
+  }
+}
+
+///|
 pub(all) struct Violation {
   field : String
   reason : String
