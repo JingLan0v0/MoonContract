@@ -25,11 +25,12 @@ fn EnumValues::contains(self : EnumValues, value : String) -> Bool {
       let mut high = values.length()
       let mut found = false
       while low < high && !found {
-        let middle = (low + high) / 2
+        let middle = (low + high) >> 1
         let candidate = values[middle]
-        if candidate == value {
+        let order = candidate.compare(value)
+        if order == 0 {
           found = true
-        } else if candidate < value {
+        } else if order < 0 {
           low = middle + 1
         } else {
           high = middle
@@ -204,7 +205,11 @@ fn decode_field(value : Json) -> Field raise ContractError {
     _ => Flag
   }
   {
-    required: boolean_option(required, "required"),
+    required: match required {
+      None | Some(False) => false
+      Some(True) => true
+      _ => raise ContractError("required must be boolean")
+    },
     nullable: boolean_option(nullable, "nullable"),
     domain,
   }
@@ -238,16 +243,17 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
     raise ContractError("fields must be an object containing at most 64 fields")
   }
   let fields : Map[String, Field] = Map([], capacity=declarations.length())
-  let names : Array[String] = []
+  let names : Array[String] = Array(capacity=declarations.length())
   for name in declarations.keys() {
-    if name.length() == 0 || name.length() > 64 {
+    let length = name.length()
+    if length == 0 || length > 64 {
       raise ContractError("field names must contain 1..64 UTF-16 units")
     }
     names.push(name)
   }
   let mut ordered_names = true
   for i in 1..<names.length() {
-    if names[i - 1].compare(names[i]) > 0 {
+    if names[i - 1] > names[i] {
       ordered_names = false
       break
     }
@@ -267,7 +273,11 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
     fields,
     ordered,
     required_fields,
-    open: boolean_option(obj.get("open"), "open"),
+    open: match obj.get("open") {
+      None | Some(False) => false
+      Some(True) => true
+      _ => raise ContractError("open must be boolean")
+    },
   }
 }
 
@@ -410,7 +420,8 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   guard record is Object(values) else {
     return [{ field: "", reason: "record_must_be_object", }]
   }
-  let declared = contract.ordered.length()
+  let ordered = contract.ordered
+  let declared = ordered.length()
   let required = contract.required_fields.length()
   let count = values.length()
   if count <= declared / 2 - required ||
@@ -419,12 +430,12 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   }
   if count >= 16 &&
     count == declared &&
-    values.keys().next() == Some(contract.ordered[0].0) {
+    values.keys().next() == Some(ordered.unsafe_get(0).0) {
     return validate_complete_record(contract, values)
   }
   let violations : Array[Violation] = []
   let mut known = 0
-  for (name, field) in contract.ordered {
+  for (name, field) in ordered {
     match values.get(name) {
       None if field.required =>
         violations.push({ field: name, reason: "required", })

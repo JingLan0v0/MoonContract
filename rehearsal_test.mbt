@@ -1086,3 +1086,38 @@ test "batch name cache notices a trailing key change and stays correct" {
   assert_eq(third_details["extra"], Json::number(7.0))
   assert_eq(third_details["m0"], Json::number(700.0))
 }
+
+///|
+test "prepared rehearsal owns its null replacement values" {
+  let text =
+    #|{"mode":"rehearse","source":{"open":true,"fields":{"value":{"type":"int","nullable":true}}},"target":{"open":true,"fields":{"result":{"type":"int"},"flag":{"type":"bool"}}},"migration":{"rename":{"value":"result"},"replace_null":{"result":7},"defaults":{"flag":true}},"records":[{"value":null}]}
+  let input = @contract.parse_json(text)
+  guard input is Object(request) &&
+    request["records"] is Array(records) &&
+    request["migration"] is Object(rules) &&
+    rules["replace_null"] is Object(replacements) else {
+    fail("expected rehearsal ownership fixture")
+  }
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(request["source"]),
+    @contract.parse_contract(request["target"]),
+    request["migration"],
+  )
+  let expected = @contract.execute(input)
+  assert_eq(plan.run(records), expected)
+  replacements["result"] = Json::number(99.0)
+  replacements["unused"] = Json::number(5.0)
+  assert_eq(plan.run(records), expected)
+  replacements.remove("result")
+  assert_eq(plan.run(records), expected)
+  replacements.remove("unused")
+  replacements["result"] = Json::number(11.0)
+  let second_plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(request["source"]),
+    @contract.parse_contract(request["target"]),
+    request["migration"],
+  )
+  let updated = @contract.execute(input)
+  assert_false(updated == expected)
+  assert_eq(second_plan.run(records), updated)
+}

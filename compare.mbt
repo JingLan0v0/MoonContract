@@ -48,6 +48,9 @@ fn difference(source_field : Field, target_field : Field) -> Json? {
     (Text(Some(old)), Text(Some(new))) => {
       let values = old.sorted
       let allowed = new.sorted
+      if physical_equal(values, allowed) {
+        return None
+      }
       if values.length() * 4 <= allowed.length() {
         for value in values {
           if !new.contains(value) {

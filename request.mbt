@@ -26,7 +26,7 @@ pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
     raise ContractError("mode must be compare, both, validate, or rehearse")
   }
   match mode {
-    "compare" | "both" => {
+    "compare" => {
       keys(request, ["mode", "source", "target"])
       guard request.get("source") is Some(a) && request.get("target") is Some(b) else {
         raise ContractError("compare requires source and target")
@@ -34,22 +34,28 @@ pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
       let source = parse_contract(a)
       let target = if physical_equal(a, b) { source } else { parse_contract(b) }
       let forward = compare(source, target)
-      if mode == "compare" {
-        (compatibility(forward), forward.is_empty())
-      } else {
-        let reverse = compare(target, source)
-        let passed = forward.is_empty() && reverse.is_empty()
-        (
-          Json::object(
-            Map([
-              ("compatible", Json::boolean(passed)),
-              ("source_to_target", compatibility(forward)),
-              ("target_to_source", compatibility(reverse)),
-            ]),
-          ),
-          passed,
-        )
+      (compatibility(forward), forward.is_empty())
+    }
+    "both" => {
+      keys(request, ["mode", "source", "target"])
+      guard request.get("source") is Some(a) && request.get("target") is Some(b) else {
+        raise ContractError("compare requires source and target")
       }
+      let source = parse_contract(a)
+      let target = if physical_equal(a, b) { source } else { parse_contract(b) }
+      let forward = compare(source, target)
+      let reverse = compare(target, source)
+      let passed = forward.is_empty() && reverse.is_empty()
+      (
+        Json::object(
+          Map([
+            ("compatible", Json::boolean(passed)),
+            ("source_to_target", compatibility(forward)),
+            ("target_to_source", compatibility(reverse)),
+          ]),
+        ),
+        passed,
+      )
     }
     "rehearse" => rehearse(request)
     "validate" => {

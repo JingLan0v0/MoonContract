@@ -44,8 +44,9 @@ fn read_remaps(
   } else {
     Map([])
   }
+  let has_drops = !drops.is_empty()
   for name, raw_choices in remaps {
-    if drops.contains(name) {
+    if has_drops && drops.contains(name) {
       raise ContractError("cannot drop and remap the same field: " + name)
     }
     let dest = moves.get(name).unwrap_or(name)
@@ -140,25 +141,37 @@ fn read_migration(
   target : Contract,
 ) -> Migration raise ContractError {
   let spec = object(raw, "migration")
-  keys(spec, [
-    "rename", "defaults", "drop", "remap", "scale", "divide", "replace_null", "merge_equal_renames",
-  ])
+  for key in spec.keys() {
+    if key != "rename" &&
+      key != "defaults" &&
+      key != "drop" &&
+      key != "remap" &&
+      key != "scale" &&
+      key != "divide" &&
+      key != "replace_null" &&
+      key != "merge_equal_renames" {
+      raise ContractError("unknown key " + key)
+    }
+  }
   let merge_equal_renames = boolean_option(
     spec.get("merge_equal_renames"),
     "merge_equal_renames",
   )
   let renames = optional_object(spec.get("rename"), "rename")
   let defaults = optional_object(spec.get("defaults"), "defaults")
-  if renames.length() > 64 || defaults.length() > 64 {
+  let rename_count = renames.length()
+  if rename_count > 64 || defaults.length() > 64 {
     raise ContractError("migration accepts at most 64 renames and 64 defaults")
   }
-  let moves : Map[String, String] = Map([], capacity=renames.length())
-  let destinations : Map[String, Bool] = Map([], capacity=renames.length())
+  let moves : Map[String, String] = Map([], capacity=rename_count)
+  let destinations : Map[String, Bool] = Map([], capacity=rename_count)
+  let source_fields = source.fields
+  let target_fields = target.fields
   for name, raw_dest in renames {
     guard raw_dest is String(dest) &&
       name != dest &&
-      (source.open || source.fields.contains(name)) &&
-      target.fields.contains(dest) else {
+      (source.open || source_fields.contains(name)) &&
+      target_fields.contains(dest) else {
       raise ContractError(
         "rename must link distinct fields allowed by the source and declared by the target: " +
         name,
@@ -171,8 +184,9 @@ fn read_migration(
     }
     moves[name] = dest
   }
+  let default_target_fields = target.fields
   for name, default_value in defaults {
-    guard target.fields.get(name) is Some(field) &&
+    guard default_target_fields.get(name) is Some(field) &&
       accepts_value(field, default_value) else {
       raise ContractError(
         "default must match its declared target field: " + name,
@@ -205,10 +219,12 @@ fn read_migration(
     guard drop is Array(names) && names.length() <= 64 else {
       raise ContractError("drop must be an array of at most 64 field names")
     }
+    let source_fields = source.fields
+    let target_fields = target.fields
     for raw_name in names {
       guard raw_name is String(name) &&
-        (source.open || source.fields.contains(name)) &&
-        (!target.fields.contains(name) || destinations.contains(name)) else {
+        (source.open || source_fields.contains(name)) &&
+        (!target_fields.contains(name) || destinations.contains(name)) else {
         raise ContractError("drop must name a retired source field")
       }
       if !moves.is_empty() && moves.contains(name) {
@@ -317,15 +333,19 @@ fn unchanged_target_contract(source : Contract, target : Contract) -> Contract? 
       }
     }
   }
-  let ordered = target.ordered.filter(entry => {
+  let ordered : Array[(String, Field)] = []
+  for entry in target.ordered {
     let (name, next) = entry
-    match source.fields.get(name) {
+    let changed = match source.fields.get(name) {
       Some(previous) =>
         (next.required && !previous.required) ||
         difference(previous, next) is Some(_)
       None => source.open || next.required
     }
-  })
+    if changed {
+      ordered.push(entry)
+    }
+  }
   if ordered.length() == target.ordered.length() {
     return None
   }
@@ -349,7 +369,7 @@ pub fn prepare_rehearsal(
   default_names.sort()
   let rewrite_fields : Map[String, Bool] = Map(
     [],
-    capacity=rules.renames.length() +
+    capacity=rules.renames.length() * 2 +
       rules.drops.length() +
       rules.remaps.length() +
       rules.numbers.length(),
@@ -367,9 +387,11 @@ pub fn prepare_rehearsal(
   }
   let affected_names = rewrite_fields.keys().to_array()
   let null_replacement_names = rules.null_replacements.keys().to_array()
-  for name in rules.renames.values() {
-    if !rewrite_fields.contains(name) {
-      rewrite_fields[name] = false
+  if !rules.renames.is_empty() {
+    for name in rules.renames.values() {
+      if !rewrite_fields.contains(name) {
+        rewrite_fields[name] = false
+      }
     }
   }
   for name in null_replacement_names {
@@ -653,6 +675,8 @@ fn apply_batch(
   } = rules
   let has_renames = !renames.is_empty()
   let has_drops = !drops.is_empty()
+  let rewrite_count = rewrite_fields.length()
+  let has_numbers = !numbers.is_empty()
   let cache_open_names = include_values &&
     source.open &&
     target.open &&
@@ -660,6 +684,7 @@ fn apply_batch(
   let mut name_cache : BatchNameCache? = None
   let has_remaps = !remaps.is_empty()
   let mut passed = 0
+  let affected_half = affected_names.length() / 2
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
     if !source_issues.is_empty() {
@@ -668,10 +693,21 @@ fn apply_batch(
     guard record is Object(original) else {
       abort("validated record must be an object")
     }
-    let has_affected_field = if original.length() < affected_names.length() / 2 {
-      original.keys().any(name => rewrite_fields.get(name) is Some(true))
+    let mut has_affected_field = false
+    if original.length() < affected_half {
+      for name in original.keys() {
+        if rewrite_fields.get(name) is Some(true) {
+          has_affected_field = true
+          break
+        }
+      }
     } else {
-      affected_names.any(name => original.contains(name))
+      for name in affected_names {
+        if original.contains(name) {
+          has_affected_field = true
+          break
+        }
+      }
     }
     let needs_migration = has_affected_field ||
       default_names.any(name => !original.contains(name)) ||
@@ -686,9 +722,10 @@ fn apply_batch(
       keys_match_preview_order(original, names) {
       Json::object(original.copy())
     } else {
-      let complete_order = complete_source_names.filter(names => {
-        names.length() == original.length()
-      })
+      let complete_order = match complete_source_names {
+        Some(names) if names.length() == original.length() => Some(names)
+        _ => None
+      }
       let original_names = if !include_values &&
         target.open &&
         diagnostic_names.length() < original.length() {
@@ -730,8 +767,7 @@ fn apply_batch(
         Map([], capacity~)
       }
       if needs_migration {
-        let skip_unrelated = rewrite_fields.length() <
-          original_names.length() / 2
+        let skip_unrelated = rewrite_count < original_names.length() / 2
         for name in original_names {
           if skip_unrelated && !rewrite_fields.contains(name) {
             changed[name] = original[name]
@@ -752,8 +788,13 @@ fn apply_batch(
           let value = original[name]
           let migrated = match value {
             Null => null_replacements.get(to).unwrap_or(value)
-            Number(raw, ..) =>
-              match numbers.get(name) {
+            Number(raw, ..) => {
+              let conversion = if has_numbers {
+                numbers.get(name)
+              } else {
+                None
+              }
+              match conversion {
                 Some(Multiply(factor)) =>
                   Json::number(raw.to_int().to_double() * factor.to_double())
                 Some(Divide(divisor)) => {
@@ -765,6 +806,7 @@ fn apply_batch(
                 }
                 None => value
               }
+            }
             String(label) => {
               let choices_map = if has_remaps { remaps.get(name) } else { None }
               match choices_map {
