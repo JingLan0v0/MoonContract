@@ -1,3 +1,8 @@
+# MoonContract 0.1.62
+
+Published on 2026-12-16. Contract parsing and migration preparation avoid repeated lookups while preserving ownership of prepared null replacement maps. The independent mutable-input probe matched the preceding release. Three paired local JS Release comparisons of the identical-contract fixture completed faster with identical reports. Rename preparation timing varied, so no rename-path speedup is claimed.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.61
 
 Published on 2026-12-15. This release reduces repeated work in contract parsing and migration preparation, and retains binary membership checks when widening a smaller enum. The selected 1-to-32 enum comparison and ordinary enum fixture both ran faster than 0.1.60 in three paired local JS Release comparisons. The compared requests produced identical reports.
