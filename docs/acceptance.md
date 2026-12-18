@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.63 publication on 2026-12-18
+
+MoonContract comparison and migration paths reuse cached counts and direct sorted access. Three independent local JS Release pairs observed lower time for full contract and enum comparison with identical reports; names64 was not claimed faster.
+
+The release source `08c1db1e119ce5e520e67b6983caf153de034149` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/50270932877).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.63.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.63) and registry SHA-256 `437772b5e46ac264238428580489f4aa0b3acb830211bc8d0a522b9cd29b3ce3`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.62 publication on 2026-12-16
 
 Contract parsing and migration preparation avoid repeated lookups while preserving ownership of prepared null replacement maps. The independent mutable-input probe matched the preceding release. Three paired local JS Release comparisons of the identical-contract fixture completed faster with identical reports. Rename preparation timing varied, so no rename-path speedup is claimed.

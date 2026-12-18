@@ -1,3 +1,8 @@
+# MoonContract 0.1.63
+
+Published on 2026-12-18. MoonContract comparison and migration paths reuse cached counts and direct sorted access. Three independent local JS Release pairs observed lower time for full contract and enum comparison with identical reports; names64 was not claimed faster.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.62
 
 Published on 2026-12-16. Contract parsing and migration preparation avoid repeated lookups while preserving ownership of prepared null replacement maps. The independent mutable-input probe matched the preceding release. Three paired local JS Release comparisons of the identical-contract fixture completed faster with identical reports. Rename preparation timing varied, so no rename-path speedup is claimed.
