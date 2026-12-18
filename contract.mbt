@@ -24,12 +24,13 @@ fn EnumValues::contains(self : EnumValues, value : String) -> Bool {
       let mut low = 0
       let mut high = values.length()
       let mut found = false
-      while low < high && !found {
+      while low < high {
         let middle = (low + high) >> 1
-        let candidate = values[middle]
+        let candidate = values.unsafe_get(middle)
         let order = candidate.compare(value)
         if order == 0 {
           found = true
+          break
         } else if order < 0 {
           low = middle + 1
         } else {
@@ -151,18 +152,28 @@ fn enum_values(value : Json?) -> EnumValues? raise ContractError {
     s
   })
   let mut ordered = true
+  let mut duplicate = false
   for i in 1..<sorted.length() {
-    if sorted[i - 1] > sorted[i] {
+    let previous = sorted[i - 1]
+    let current = sorted[i]
+    if previous > current {
       ordered = false
       break
     }
+    if previous == current {
+      duplicate = true
+    }
   }
-  if !ordered {
-    sorted.sort()
-  }
-  for i in 1..<sorted.length() {
-    if sorted[i - 1] == sorted[i] {
+  if ordered {
+    if duplicate {
       raise ContractError(invalid)
+    }
+  } else {
+    sorted.sort()
+    for i in 1..<sorted.length() {
+      if sorted.unsafe_get(i - 1) == sorted.unsafe_get(i) {
+        raise ContractError(invalid)
+      }
     }
   }
   Some(EnumValues::from_sorted(sorted))
@@ -243,31 +254,37 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
     raise ContractError("fields must be an object containing at most 64 fields")
   }
   let fields : Map[String, Field] = Map([], capacity=declarations.length())
-  let names : Array[String] = Array(capacity=declarations.length())
-  for name in declarations.keys() {
+  let declarations_by_name : Array[(String, Json)] = Array(
+    capacity=declarations.length(),
+  )
+  for name, declaration in declarations {
     let length = name.length()
     if length == 0 || length > 64 {
       raise ContractError("field names must contain 1..64 UTF-16 units")
     }
-    names.push(name)
+    declarations_by_name.push((name, declaration))
   }
   let mut ordered_names = true
-  for i in 1..<names.length() {
-    if names[i - 1] > names[i] {
+  let declaration_count = declarations_by_name.length()
+  for i in 1..<declaration_count {
+    if declarations_by_name[i - 1].0 > declarations_by_name[i].0 {
       ordered_names = false
       break
     }
   }
   if !ordered_names {
-    names.sort()
+    declarations_by_name.sort_by_key(entry => entry.0)
   }
-  let ordered = names.map(name => {
-    let field = decode_field(declarations[name]) catch {
+  let ordered : Array[(String, Field)] = Array(
+    capacity=declarations_by_name.length(),
+  )
+  for (name, declaration) in declarations_by_name {
+    let field = decode_field(declaration) catch {
       ContractError(message) => raise ContractError(name + ": " + message)
     }
     fields[name] = field
-    (name, field)
-  })
+    ordered.push((name, field))
+  }
   let required_fields = ordered.filter(entry => entry.1.required)
   {
     fields,

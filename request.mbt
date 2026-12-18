@@ -31,9 +31,14 @@ pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
       guard request.get("source") is Some(a) && request.get("target") is Some(b) else {
         raise ContractError("compare requires source and target")
       }
+      let same = physical_equal(a, b)
       let source = parse_contract(a)
-      let target = if physical_equal(a, b) { source } else { parse_contract(b) }
-      let forward = compare(source, target)
+      let target = if same { source } else { parse_contract(b) }
+      let forward : Array[Finding] = if same {
+        []
+      } else {
+        compare(source, target)
+      }
       (compatibility(forward), forward.is_empty())
     }
     "both" => {
@@ -41,11 +46,20 @@ pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
       guard request.get("source") is Some(a) && request.get("target") is Some(b) else {
         raise ContractError("compare requires source and target")
       }
+      let same = physical_equal(a, b)
       let source = parse_contract(a)
-      let target = if physical_equal(a, b) { source } else { parse_contract(b) }
-      let forward = compare(source, target)
-      let reverse = compare(target, source)
-      let passed = forward.is_empty() && reverse.is_empty()
+      let target = if same { source } else { parse_contract(b) }
+      let forward : Array[Finding] = if same {
+        []
+      } else {
+        compare(source, target)
+      }
+      let reverse : Array[Finding] = if same {
+        []
+      } else {
+        compare(target, source)
+      }
+      let passed = forward.length() == 0 && reverse.length() == 0
       (
         Json::object(
           Map([

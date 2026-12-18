@@ -13,7 +13,7 @@ fn number(n : Int32) -> Json {
 ///|
 fn sample(domain : Domain) -> Json {
   match domain {
-    Integer(low, _) => number(low)
+    Integer(low, _) => Json::number(low.to_double())
     Text(Some(values)) => Json::string(values.sorted[0])
     Text(None) => Json::string("")
     Flag => Json::boolean(false)
@@ -116,6 +116,8 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
     }
     witness(base, extra)
   }
+  let source_fields = source.fields
+  let target_fields = target.fields
   let mut matched_source_fields = 0
   for index, (name, next) in target.ordered {
     let previous = if index < source.ordered.length() &&
@@ -123,7 +125,7 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
       old_name == name {
       Some(field)
     } else {
-      source.fields.get(name)
+      source_fields.get(name)
     }
     if next.required && !(previous is Some(field) && field.required) {
       findings.push({
@@ -161,7 +163,7 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
   if !target.open {
     if matched_source_fields < source.ordered.length() {
       for (name, field) in source.ordered {
-        if !target.fields.contains(name) {
+        if !target_fields.contains(name) {
           findings.push({
             field: name,
             reason: "removed_field",

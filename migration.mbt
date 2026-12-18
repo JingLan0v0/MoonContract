@@ -61,12 +61,13 @@ fn read_remaps(
       choices.length() <= 32 else {
       raise ContractError("remap field must contain 1..32 choices: " + name)
     }
-    let reuse_choices = choices.length() >= 8 &&
-      choices.capacity() <= choices.length() * 4
+    let choice_count = choices.length()
+    let reuse_choices = choice_count >= 8 &&
+      choices.capacity() <= choice_count * 4
     let copy : Map[String, Json] = if reuse_choices {
       choices.copy()
-    } else if choices.length() >= 8 {
-      Map([], capacity=choices.length())
+    } else if choice_count >= 8 {
+      Map([], capacity=choice_count)
     } else {
       Map([])
     }
@@ -111,13 +112,14 @@ fn read_factors(
   }
   let factors : Map[String, Int32] = Map([], capacity=factor_count)
   let has_drops = !drops.is_empty()
+  let has_moves = !moves.is_empty()
   for name, value in spec {
     if has_drops && drops.contains(name) {
       raise ContractError(
         "cannot drop and " + operation + " the same field: " + name,
       )
     }
-    let dest = moves.get(name).unwrap_or(name)
+    let dest = if has_moves { moves.get(name).unwrap_or(name) } else { name }
     guard source.fields.get(name) is Some(old_field) &&
       old_field.domain is Integer(_, _) &&
       target.fields.get(dest) is Some(new_field) &&
@@ -142,15 +144,10 @@ fn read_migration(
 ) -> Migration raise ContractError {
   let spec = object(raw, "migration")
   for key in spec.keys() {
-    if key != "rename" &&
-      key != "defaults" &&
-      key != "drop" &&
-      key != "remap" &&
-      key != "scale" &&
-      key != "divide" &&
-      key != "replace_null" &&
-      key != "merge_equal_renames" {
-      raise ContractError("unknown key " + key)
+    match key {
+      "rename" | "defaults" | "drop" | "remap" => ()
+      "scale" | "divide" | "replace_null" | "merge_equal_renames" => ()
+      _ => raise ContractError("unknown key " + key)
     }
   }
   let merge_equal_renames = boolean_option(
@@ -327,24 +324,29 @@ fn unchanged_target_contract(source : Contract, target : Contract) -> Contract? 
     if source.open {
       return None
     }
-    for entry in source.ordered {
-      if !target.fields.contains(entry.0) {
-        return None
-      }
+    if source.ordered.length() > 0 &&
+      !target.fields.contains(source.ordered.unsafe_get(0).0) {
+      return None
     }
   }
   let ordered : Array[(String, Field)] = []
+  let mut matched_source_fields = 0
   for entry in target.ordered {
     let (name, next) = entry
     let changed = match source.fields.get(name) {
-      Some(previous) =>
+      Some(previous) => {
+        matched_source_fields += 1
         (next.required && !previous.required) ||
         difference(previous, next) is Some(_)
+      }
       None => source.open || next.required
     }
     if changed {
       ordered.push(entry)
     }
+  }
+  if !target.open && matched_source_fields < source.ordered.length() {
+    return None
   }
   if ordered.length() == target.ordered.length() {
     return None
@@ -407,7 +409,7 @@ pub fn prepare_rehearsal(
   let diagnostic_names = if !target.open {
     []
   } else if complete_source_names is Some(names) {
-    let selected : Array[String] = []
+    let selected : Array[String] = Array(capacity=names.length())
     for name in names {
       if target.fields.contains(name) || rules.renames.contains(name) {
         selected.push(name)
@@ -599,7 +601,7 @@ fn keys_match_preview_order(
 ) -> Bool {
   let mut index = 0
   for key in record.keys() {
-    if key != names[index] {
+    if key != names.unsafe_get(index) {
       return false
     }
     index += 1
@@ -687,7 +689,7 @@ fn apply_batch(
   let affected_half = affected_names.length() / 2
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
-    if !source_issues.is_empty() {
+    if source_issues.length() > 0 {
       return check_entry("source_rejected", i, migration_issues(source_issues))
     }
     guard record is Object(original) else {
@@ -767,7 +769,7 @@ fn apply_batch(
         Map([], capacity~)
       }
       if needs_migration {
-        let skip_unrelated = rewrite_count < original_names.length() / 2
+        let skip_unrelated = rewrite_count < original_names.length() >> 1
         for name in original_names {
           if skip_unrelated && !rewrite_fields.contains(name) {
             changed[name] = original[name]
@@ -828,7 +830,7 @@ fn apply_batch(
           }
         }
         for name in default_names {
-          if !changed.contains(name) {
+          if changed.get(name) is None {
             changed[name] = defaults[name]
           }
         }
@@ -859,7 +861,8 @@ fn apply_batch(
     }
     check_entry("ready", i, details)
   })
-  let all_ready = passed == records.length()
+  let record_count = records.length()
+  let all_ready = passed == record_count
   (
     Json::object(
       Map([
