@@ -353,29 +353,9 @@ fn migrated_target_contract(
   source : Contract,
   target : Contract,
   rules : Migration,
+  rewrite_fields : Map[String, Bool],
 ) -> Contract? {
-  let touched : Map[String, Bool] = Map([])
-  for name in rules.renames.keys() {
-    touched[name] = true
-  }
-  for name in rules.renames.values() {
-    touched[name] = true
-  }
-  for name in rules.drops.keys() {
-    touched[name] = true
-  }
-  for name in rules.remaps.keys() {
-    touched[name] = true
-  }
-  for name in rules.numbers.keys() {
-    touched[name] = true
-  }
-  for name in rules.defaults.keys() {
-    touched[name] = true
-  }
-  for name in rules.null_replacements.keys() {
-    touched[name] = true
-  }
+  let has_defaults = !rules.defaults.is_empty()
   if !target.open {
     if source.open {
       return None
@@ -392,7 +372,8 @@ fn migrated_target_contract(
   let ordered : Array[(String, Field)] = []
   for entry in target.ordered {
     let (name, next) = entry
-    let keep = touched.contains(name) ||
+    let keep = rewrite_fields.contains(name) ||
+      (has_defaults && rules.defaults.contains(name)) ||
       (match source.fields.get(name) {
         Some(previous) =>
           (next.required && !previous.required) ||
@@ -499,7 +480,7 @@ pub fn prepare_rehearsal(
     complete_source_names,
     unchanged_target: unchanged_target_contract(source, target),
     migrated_target: if can_migrate {
-      migrated_target_contract(source, target, rules)
+      migrated_target_contract(source, target, rules, rewrite_fields)
     } else {
       None
     },
@@ -563,7 +544,7 @@ priv struct PreviewPath {
 priv enum PreviewTask {
   PreviewObjectTask(Map[String, Json], Map[String, Json], PreviewPath)
   PreviewObjectBuildTask(Map[String, Json], Map[String, Json], PreviewPath)
-  PreviewArrayTask(Array[Json], Array[Json], PreviewPath)
+  PreviewArrayTask(Array[Json], Array[Json], PreviewPath, Int32)
 }
 
 ///|
@@ -576,10 +557,22 @@ fn detach_preview_fields(
     value : Json,
     path : PreviewPath,
   ) -> Json raise ContractError {
+    let mut first_child = 0
     match value {
       Object(source) if source.is_empty() =>
         return Json::object(Map([], capacity=0))
       Array(source) if source.is_empty() => return Json::array([])
+      Array(source) => {
+        while first_child < source.length() {
+          if source[first_child] is (Array(_) | Object(_)) {
+            break
+          }
+          first_child += 1
+        }
+        if first_child == source.length() {
+          return Json::array(source.copy())
+        }
+      }
       _ => ()
     }
     let repeats = match (value, path.checkpoint) {
@@ -619,7 +612,7 @@ fn detach_preview_fields(
         }
       Array(source) => {
         let target = source.copy()
-        tasks.push(PreviewArrayTask(source, target, next_path))
+        tasks.push(PreviewArrayTask(source, target, next_path, first_child))
         Json::array(target)
       }
       _ => value
@@ -648,8 +641,9 @@ fn detach_preview_fields(
             _ => target[name] = value
           }
         })
-      PreviewArrayTask(source, target, path) =>
-        for index, value in source {
+      PreviewArrayTask(source, target, path, first_child) =>
+        for index in first_child..<source.length() {
+          let value = source[index]
           match value {
             Object(_) | Array(_) => target[index] = copy_child(value, path)
             _ => ()

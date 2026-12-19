@@ -186,6 +186,18 @@ fn enum_values(value : Json?) -> EnumValues? raise ContractError {
 ///|
 fn decode_field(value : Json) -> Field raise ContractError {
   let obj = object(value, "field")
+  if obj.length() == 1 {
+    let mut domain : Domain = Flag
+    obj.each((key, value) => {
+      domain = match (key, value) {
+        ("type", String("bool")) => Flag
+        ("type", String("int")) => Integer(-1000000, 1000000)
+        ("type", String("string")) => Text(None)
+        _ => raise ContractError("unknown field type")
+      }
+    })
+    return { required: false, nullable: false, domain, }
+  }
   let kind = match obj.get("type") {
     Some(String(kind)) if kind == "int" || kind == "string" || kind == "bool" =>
       kind
@@ -477,6 +489,14 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   }
   let ordered = contract.ordered
   let declared = ordered.length()
+  if declared == 0 {
+    if contract.open || values.is_empty() {
+      return []
+    }
+    let names = values.keys().to_array()
+    names.sort()
+    return names.map(name => { field: name, reason: "unknown_field", })
+  }
   let required = contract.required_fields.length()
   let count = values.length()
   if required >= 24 && count <= required / 24 {
@@ -486,8 +506,9 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
     (!contract.open && count > declared && required <= declared / 2) {
     return validate_record_fields(contract, values)
   }
-  if count >= 16 &&
+  if count >= 4 &&
     count <= declared &&
+    (count >= 16 || ordered.unsafe_get(0).0.length() >= 8) &&
     values.keys().next() == Some(ordered.unsafe_get(0).0) {
     return validate_ordered_record(contract, values)
   }

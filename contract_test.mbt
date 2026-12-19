@@ -410,3 +410,76 @@ test "validation and rehearsal own each violation object independently" {
   guard again is Object(fresh) else { fail("missing report") }
   assert_eq(fresh["violations"].stringify(), expected)
 }
+
+///|
+test "empty contracts report every extra in field order only when closed" {
+  let closed = @contract.parse_contract(@contract.parse_json("{\"fields\":{}}"))
+  let opened = @contract.parse_contract(
+    @contract.parse_json("{\"fields\":{},\"open\":true}"),
+  )
+  let row = @contract.parse_json("{\"zz\": [], \"b\":null, \"\":0, \"a\":{}}")
+  let problems = @contract.validate(closed, row)
+  assert_eq(problems.map(v => (v.field, v.reason)), [
+    ("", "unknown_field"),
+    ("a", "unknown_field"),
+    ("b", "unknown_field"),
+    ("zz", "unknown_field"),
+  ])
+  problems.clear()
+  assert_eq(@contract.validate(closed, row).length(), 4)
+  assert_true(@contract.validate(opened, row).is_empty())
+  for contract in [opened, closed] {
+    assert_true(
+      @contract.validate(contract, @contract.parse_json("{}")).is_empty(),
+    )
+    assert_eq(@contract.validate(contract, Json::null()).map(v => v.reason), [
+      "record_must_be_object",
+    ])
+  }
+}
+
+///|
+test "type-only declarations retain domain defaults and error precedence" {
+  let raw = @contract.parse_json(
+    (
+      #|{"fields":{"n":{"type":"int"},"s":{"type":"string"},"b":{"type":"bool"}}}
+    ),
+  )
+  let schema = @contract.parse_contract(raw)
+  guard raw is Object(root) &&
+    root["fields"] is Object(fields) &&
+    fields["s"] is Object(text) else {
+    fail("expected a text field")
+  }
+  text["required"] = Json::boolean(true)
+  for
+    sample in [
+      "{}", "{\"n\":-1000000,\"s\":\"\",\"b\":false}", "{\"n\":1000000}",
+    ] {
+    assert_true(
+      @contract.validate(schema, @contract.parse_json(sample)).is_empty(),
+    )
+  }
+  for
+    sample in [
+      "{\"n\":1000001,\"s\":false,\"b\":0}", "{\"n\":-1000001,\"s\":null,\"b\":null}",
+      "{\"n\":1.0,\"s\":1,\"b\":\"true\"}",
+    ] {
+    assert_eq(
+      @contract.validate(schema, @contract.parse_json(sample)).map(v => v.field),
+      ["b", "n", "s"],
+    )
+  }
+  for
+    invalid in ["{}", "{\"type\":true}", "{\"other\":1}", "{\"type\":\"bad\"}"] {
+    let message = try {
+      let _ = @contract.parse_contract(
+        @contract.parse_json("{\"fields\":{\"x\":" + invalid + "},\"open\":0}"),
+      )
+      ""
+    } catch {
+      @contract.ContractError(message) => message
+    }
+    assert_eq(message, "x: unknown field type")
+  }
+}

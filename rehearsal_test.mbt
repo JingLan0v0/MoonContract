@@ -1731,3 +1731,86 @@ test "remap validation follows field and choice order before later rules" {
     }
   }
 }
+
+///|
+test "projected migrations check both rename ends, conversions and untouched constraints" {
+  let source = @contract.parse_contract(
+    @contract.parse_json(
+      (
+        #|{"fields":{"id":{"type":"int"},"a":{"type":"int"},"b":{"type":"int"},"c":{"type":"int"},"k":{"type":"int"},"s":{"type":"string","nullable":true}}}
+      ),
+    ),
+  )
+  let target = @contract.parse_contract(
+    @contract.parse_json(
+      (
+        #|{"fields":{"id":{"type":"int"},"a":{"type":"int","required":true},"b":{"type":"int","max":5},"c":{"type":"int","max":7},"k":{"type":"int","max":4},"s":{"type":"string","required":true},"d":{"type":"bool","required":true}}}
+      ),
+    ),
+  )
+  let rules = @contract.parse_json(
+    (
+      #|{"rename":{"a":"b"},"drop":["b"],"scale":{"c":2},"replace_null":{"s":"ok"},"defaults":{"d":true}}
+    ),
+  )
+  let plan = @contract.prepare_rehearsal(source, target, rules)
+  let row = @contract.parse_json(
+    (
+      #|{"id":0,"a":7,"b":1,"c":4,"k":6,"s":null}
+    ),
+  )
+  let expected = @contract.parse_json(
+    (
+      #|[{"field":"a","reason":"required"},{"field":"b","reason":"value_outside_domain"},{"field":"c","reason":"value_outside_domain"},{"field":"k","reason":"value_outside_domain"}]
+    ),
+  )
+  for diagnostics in [true, false] {
+    let (summary, passed) = plan.run([row], diagnostics~)
+    assert_false(passed)
+    guard summary is Object(batch) &&
+      batch["records"] is Array(records) &&
+      records[0] is Object(entry) else {
+      fail("missing diagnostics")
+    }
+    assert_eq(entry["outcome"], Json::string("target_rejected"))
+    assert_eq(entry["details"], expected)
+  }
+}
+
+///|
+test "scalar leaves detach across siblings and detect later container edits" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"fields\":{},\"open\":true}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let leaf = @contract.parse_json("[1.50,true,null,\"x\"]")
+  guard leaf is Array(source) else { fail("expected an array") }
+  let row = Json::object(Map([("a", leaf), ("b", leaf)]))
+  let (report, ready) = plan.run([row, row])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(first) &&
+    rows[1] is Object(second) &&
+    first["details"] is Object(left) &&
+    second["details"] is Object(right) &&
+    left["a"] is Array(copy) else {
+    fail("expected previews")
+  }
+  copy.clear()
+  assert_eq(source.length(), 4)
+  assert_eq(left["b"].stringify(), "[1.50,true,null,\"x\"]")
+  assert_eq(right["a"].stringify(), left["b"].stringify())
+  source.push(leaf)
+  try plan.run([row]) |> ignore catch {
+    @contract.ContractError(message) =>
+      assert_eq(message, "preview cannot copy cyclic JSON")
+  } noraise {
+    _ => fail("expected a cycle error")
+  }
+  assert_true(plan.run([row], diagnostics=true).1)
+}

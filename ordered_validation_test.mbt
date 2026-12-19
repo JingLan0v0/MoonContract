@@ -133,3 +133,38 @@ test "sparse rows interleave valid, invalid and missing fields before extras" {
     )
   }
 }
+
+///|
+test "compact ordered records keep sorted faults after key mismatches" {
+  for count in [3, 4, 8, 15, 16] {
+    let fields : Map[String, Json] = Map([])
+    let values : Map[String, Json] = Map([])
+    for i in 10..<(10 + count) {
+      let name = "profile_" + i.to_string()
+      fields[name] = @contract.parse_json(
+        "{\"type\":\"bool\",\"required\":true}",
+      )
+      values[name] = Json::boolean(true)
+    }
+    let schema = @contract.parse_contract(
+      Json::object(Map([("fields", Json::object(fields))])),
+    )
+    let row = Json::object(values)
+    assert_true(@contract.validate(schema, row).is_empty())
+    values.remove("profile_11")
+    values["profile_10"] = Json::null()
+    values["profile_12"] = Json::number(1.0)
+    values["00"] = Json::boolean(false)
+    assert_eq(@contract.validate(schema, row).map(v => (v.field, v.reason)), [
+      ("profile_10", "value_outside_domain"),
+      ("profile_11", "required"),
+      ("profile_12", "value_outside_domain"),
+      ("00", "unknown_field"),
+    ])
+    values.remove("00")
+    values["profile_11"] = Json::boolean(false)
+    assert_eq(@contract.validate(schema, row).map(v => v.field), [
+      "profile_10", "profile_12",
+    ])
+  }
+}
