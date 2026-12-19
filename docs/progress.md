@@ -1,3 +1,8 @@
+# MoonContract 0.1.68
+
+Published on 2026-12-20. Return ordered required-field violations directly for empty records and remove two wrapper allocations per private enumeration index.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.67
 
 Published on 2026-12-19. MoonContract streamlines validation of ordered records and empty contracts, parses simple type declarations directly, reuses migration field indexes and copies scalar arrays into independent previews.

@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.68 publication on 2026-12-20
+
+Return ordered required-field violations directly for empty records and remove two wrapper allocations per private enumeration index.
+
+The release source `9033238d08794ce97e49617b39e8868093227b68` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/50517708256).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.68.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.68) and registry SHA-256 `4ba1c2229ac2d8dc343257873423f3fdc385a898e961e28199400c5f7b42b216`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.67 publication on 2026-12-19
 
 MoonContract streamlines validation of ordered records and empty contracts, parses simple type declarations directly, reuses migration field indexes and copies scalar arrays into independent previews.
