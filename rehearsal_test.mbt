@@ -1121,3 +1121,164 @@ test "prepared rehearsal owns its null replacement values" {
   assert_false(updated == expected)
   assert_eq(second_plan.run(records), updated)
 }
+
+///|
+test "sparse migration copy patches ordered wide records without aliasing" {
+  let source = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"open\":true,\"fields\":{\"a\":{\"type\":\"int\"},\"b\":{\"type\":\"int\"},\"mode\":{\"type\":\"string\"},\"note\":{\"type\":\"int\",\"nullable\":true}}}",
+    ),
+  )
+  let target = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"open\":true,\"fields\":{\"a\":{\"type\":\"int\"},\"b\":{\"type\":\"int\"},\"mode\":{\"type\":\"string\"},\"note\":{\"type\":\"int\",\"nullable\":true},\"flag\":{\"type\":\"bool\"}}}",
+    ),
+  )
+  let plan = @contract.prepare_rehearsal(
+    source,
+    target,
+    @contract.parse_json(
+      "{\"scale\":{\"a\":2},\"divide\":{\"b\":2},\"remap\":{\"mode\":{\"old\":\"new\"}},\"replace_null\":{\"note\":7},\"defaults\":{\"flag\":true}}",
+    ),
+  )
+  let mut text = "{\"a\":4,\"b\":8,\"m0\":{\"leaf\":1}"
+  for i in 1..<60 {
+    text += ",\"m" + i.to_string() + "\":" + i.to_string()
+  }
+  text += ",\"mode\":\"old\",\"note\":null}"
+  let record = @contract.parse_json(text)
+  let (report, ready) = plan.run([record])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(row) &&
+    row["details"] is Object(preview) else {
+    fail("expected sparse migration preview")
+  }
+  let expected : Array[String] = ["a", "b"]
+  for i in 0..<60 {
+    expected.push("m" + i.to_string())
+  }
+  expected.push("mode")
+  expected.push("note")
+  expected.push("flag")
+  assert_eq(preview.keys().to_array(), expected)
+  assert_eq(preview["a"], Json::number(8.0))
+  assert_eq(preview["b"], Json::number(4.0))
+  assert_eq(preview["mode"], Json::string("new"))
+  assert_eq(preview["note"], Json::number(7.0))
+  assert_eq(preview["flag"], Json::boolean(true))
+  guard record is Object(original) &&
+    original["m0"] is Object(source_nested) &&
+    preview["m0"] is Object(preview_nested) else {
+    fail("expected nested migration values")
+  }
+  assert_eq(original["a"], Json::number(4.0))
+  assert_eq(original["b"], Json::number(8.0))
+  assert_eq(original["mode"], Json::string("old"))
+  assert_eq(original["note"], Json::null())
+  assert_false(original.contains("flag"))
+  assert_eq(source_nested["leaf"], Json::number(1.0))
+  preview_nested["leaf"] = Json::number(99.0)
+  assert_eq(source_nested["leaf"], Json::number(1.0))
+}
+
+///|
+test "sparse migration reports the first inexact field in sorted order" {
+  let source = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"open\":true,\"fields\":{\"aa\":{\"type\":\"int\"},\"zz\":{\"type\":\"int\"}}}",
+    ),
+  )
+  let target = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"open\":true,\"fields\":{\"aa\":{\"type\":\"int\"},\"zz\":{\"type\":\"int\"}}}",
+    ),
+  )
+  let plan = @contract.prepare_rehearsal(
+    source,
+    target,
+    @contract.parse_json("{\"divide\":{\"zz\":2,\"aa\":2}}"),
+  )
+  let record = @contract.parse_json(
+    "{\"aa\":1,\"bb\":2,\"cc\":3,\"dd\":4,\"ee\":5,\"zz\":3}",
+  )
+  let (report, ready) = plan.run([record])
+  assert_false(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(row) else {
+    fail("expected inexact migration report")
+  }
+  assert_eq(row["outcome"], Json::string("inexact_division"))
+  assert_eq(row["details"], Json::string("aa"))
+}
+
+///|
+test "sparse migration keeps the capacity gate on top-level maps" {
+  let source = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"open\":true,\"fields\":{\"a\":{\"type\":\"int\"},\"b\":{\"type\":\"int\"}}}",
+    ),
+  )
+  let target = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"a\":{\"type\":\"int\"},\"b\":{\"type\":\"int\"}}}",
+    ),
+  )
+  let plan = @contract.prepare_rehearsal(
+    source,
+    target,
+    @contract.parse_json("{\"scale\":{\"a\":2}}"),
+  )
+  let sparse : Map[String, Json] = Map([], capacity=65536)
+  sparse["a"] = Json::number(1.0)
+  sparse["b"] = Json::number(10.0)
+  let record = Json::object(sparse)
+  let (report, ready) = plan.run([record])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(row) &&
+    row["details"] is Object(preview) else {
+    fail("expected capacity-gated preview")
+  }
+  assert_eq(preview.keys().to_array(), ["a", "b"])
+  assert_true(preview.capacity() < 65536)
+  assert_eq(preview["a"], Json::number(2.0))
+  assert_eq(preview["b"], Json::number(10.0))
+  assert_true(sparse.capacity() >= 65536)
+}
+
+///|
+test "sparse migration preserves preview order for unsorted input keys" {
+  let source = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"open\":true,\"fields\":{\"aa\":{\"type\":\"int\"}}}",
+    ),
+  )
+  let target = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"open\":true,\"fields\":{\"aa\":{\"type\":\"int\"}}}",
+    ),
+  )
+  let plan = @contract.prepare_rehearsal(
+    source,
+    target,
+    @contract.parse_json("{\"scale\":{\"aa\":2}}"),
+  )
+  let record = @contract.parse_json("{\"zz\":3,\"mm\":2,\"aa\":1,\"bb\":4}")
+  let (report, ready) = plan.run([record])
+  assert_true(ready)
+  guard report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(row) &&
+    row["details"] is Object(preview) else {
+    fail("expected ordered preview")
+  }
+  assert_eq(preview.keys().to_array(), ["aa", "bb", "mm", "zz"])
+  assert_eq(preview["aa"], Json::number(2.0))
+  assert_eq(preview["bb"], Json::number(4.0))
+  assert_eq(preview["mm"], Json::number(2.0))
+  assert_eq(preview["zz"], Json::number(3.0))
+}

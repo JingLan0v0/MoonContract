@@ -388,6 +388,7 @@ pub fn prepare_rehearsal(
     }
   }
   let affected_names = rewrite_fields.keys().to_array()
+  affected_names.sort()
   let null_replacement_names = rules.null_replacements.keys().to_array()
   if !rules.renames.is_empty() {
     for name in rules.renames.values() {
@@ -763,75 +764,141 @@ fn apply_batch(
       let reuse_order = !needs_migration &&
         keys_match_preview_order(original, original_names) &&
         original.capacity() / 4 <= original.length()
-      let changed : Map[String, Json] = if reuse_order {
+      let sparse_copy = needs_migration &&
+        !has_renames &&
+        !has_drops &&
+        original.length() == original_names.length() &&
+        original.capacity() / 4 <= original.length() &&
+        affected_names.length() + null_replacement_names.length() <
+        original.length() / 2 &&
+        keys_match_preview_order(original, original_names)
+      let changed : Map[String, Json] = if reuse_order || sparse_copy {
         original.copy()
       } else {
         Map([], capacity~)
       }
       if needs_migration {
-        let skip_unrelated = rewrite_count < original_names.length() >> 1
-        for name in original_names {
-          if skip_unrelated && !rewrite_fields.contains(name) {
-            changed[name] = original[name]
-            continue
-          }
-          if has_drops && drops.contains(name) {
-            continue
-          }
-          let to = if has_renames {
-            renames.get(name).unwrap_or(name)
-          } else {
-            name
-          }
-          let previous = if has_renames { changed.get(to) } else { None }
-          if previous is Some(_) && !merge_equal_renames {
-            return check_entry("rename_collision", i, Json::string(to))
-          }
-          let value = original[name]
-          let migrated = match value {
-            Null => null_replacements.get(to).unwrap_or(value)
-            Number(raw, ..) => {
-              let conversion = if has_numbers {
-                numbers.get(name)
-              } else {
-                None
-              }
-              match conversion {
-                Some(Multiply(factor)) =>
-                  Json::number(raw.to_int().to_double() * factor.to_double())
-                Some(Divide(divisor)) => {
-                  let n = raw.to_int()
-                  if n % divisor != 0 {
-                    return check_entry("inexact_division", i, Json::string(to))
-                  }
-                  Json::number((n / divisor).to_double())
+        if sparse_copy {
+          for name in affected_names {
+            match original.get(name) {
+              Some(value) =>
+                match value {
+                  Number(raw, ..) =>
+                    match numbers.get(name) {
+                      Some(Multiply(factor)) =>
+                        changed[name] = Json::number(
+                          raw.to_int().to_double() * factor.to_double(),
+                        )
+                      Some(Divide(divisor)) => {
+                        let n = raw.to_int()
+                        if n % divisor != 0 {
+                          return check_entry(
+                            "inexact_division",
+                            i,
+                            Json::string(name),
+                          )
+                        }
+                        changed[name] = Json::number((n / divisor).to_double())
+                      }
+                      None => ()
+                    }
+                  String(label) =>
+                    match remaps.get(name) {
+                      Some(choices) =>
+                        match choices.get(label) {
+                          Some(migrated) => changed[name] = migrated
+                          None => ()
+                        }
+                      None => ()
+                    }
+                  _ => ()
                 }
-                None => value
-              }
+              None => ()
             }
-            String(label) => {
-              let choices_map = if has_remaps { remaps.get(name) } else { None }
-              match choices_map {
-                Some(choices) => choices.get(label).unwrap_or(value)
-                None => value
-              }
-            }
-            _ => value
           }
-          if previous is Some(existing) {
-            let field = target.fields[to]
-            if !accepts_value(field, existing) ||
-              !accepts_value(field, migrated) ||
-              existing != migrated {
+          for name in null_replacement_names {
+            if original.get(name) is Some(Null) {
+              changed[name] = null_replacements[name]
+            }
+          }
+          for name in default_names {
+            if changed.get(name) is None {
+              changed[name] = defaults[name]
+            }
+          }
+        } else {
+          let skip_unrelated = rewrite_count < original_names.length() >> 1
+          for name in original_names {
+            if skip_unrelated && !rewrite_fields.contains(name) {
+              changed[name] = original[name]
+              continue
+            }
+            if has_drops && drops.contains(name) {
+              continue
+            }
+            let to = if has_renames {
+              renames.get(name).unwrap_or(name)
+            } else {
+              name
+            }
+            let previous = if has_renames { changed.get(to) } else { None }
+            if previous is Some(_) && !merge_equal_renames {
               return check_entry("rename_collision", i, Json::string(to))
             }
-          } else {
-            changed[to] = migrated
+            let value = original[name]
+            let migrated = match value {
+              Null => null_replacements.get(to).unwrap_or(value)
+              Number(raw, ..) => {
+                let conversion = if has_numbers {
+                  numbers.get(name)
+                } else {
+                  None
+                }
+                match conversion {
+                  Some(Multiply(factor)) =>
+                    Json::number(raw.to_int().to_double() * factor.to_double())
+                  Some(Divide(divisor)) => {
+                    let n = raw.to_int()
+                    if n % divisor != 0 {
+                      return check_entry(
+                        "inexact_division",
+                        i,
+                        Json::string(to),
+                      )
+                    }
+                    Json::number((n / divisor).to_double())
+                  }
+                  None => value
+                }
+              }
+              String(label) => {
+                let choices_map = if has_remaps {
+                  remaps.get(name)
+                } else {
+                  None
+                }
+                match choices_map {
+                  Some(choices) => choices.get(label).unwrap_or(value)
+                  None => value
+                }
+              }
+              _ => value
+            }
+            if previous is Some(existing) {
+              let field = target.fields[to]
+              if !accepts_value(field, existing) ||
+                !accepts_value(field, migrated) ||
+                existing != migrated {
+                return check_entry("rename_collision", i, Json::string(to))
+              }
+            } else {
+              changed[to] = migrated
+            }
           }
-        }
-        for name in default_names {
-          if changed.get(name) is None {
-            changed[name] = defaults[name]
+          for name in default_names {
+            if changed.get(name) is None {
+              changed[name] = defaults[name]
+            }
           }
         }
       } else if !reuse_order {
