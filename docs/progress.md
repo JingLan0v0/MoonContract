@@ -1,3 +1,8 @@
+# MoonContract 0.1.67
+
+Published on 2026-12-19. MoonContract streamlines validation of ordered records and empty contracts, parses simple type declarations directly, reuses migration field indexes and copies scalar arrays into independent previews.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.66
 
 Published on 2026-12-19. MoonContract handles short enums and sparse required records more efficiently, reuses a private witness template and reduces work in ordered previews and remap validation. Returned witnesses and nested previews remain independent.
