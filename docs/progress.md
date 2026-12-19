@@ -1,3 +1,8 @@
+# MoonContract 0.1.66
+
+Published on 2026-12-19. MoonContract handles short enums and sparse required records more efficiently, reuses a private witness template and reduces work in ordered previews and remap validation. Returned witnesses and nested previews remain independent.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.65
 
 Published on 2026-12-19. Validate only migration-touched or strengthened target fields after successful source validation, preserving fallback checks, diagnostics, and detached previews.

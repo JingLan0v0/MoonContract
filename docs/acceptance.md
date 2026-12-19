@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.66 publication on 2026-12-19
+
+MoonContract handles short enums and sparse required records more efficiently, reuses a private witness template and reduces work in ordered previews and remap validation. Returned witnesses and nested previews remain independent.
+
+The release source `93b822dd0bca5ef75c757fea4c92454480b4b660` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/50493678863).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.66.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.66) and registry SHA-256 `7e0b08460f76aa3da04199983051a67bb0828639de56610d52205a2e108908b9`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.65 publication on 2026-12-19
 
 Validate only migration-touched or strengthened target fields after successful source validation, preserving fallback checks, diagnostics, and detached previews.
