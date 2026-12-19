@@ -1282,3 +1282,255 @@ test "sparse migration preserves preview order for unsorted input keys" {
   assert_eq(preview["mm"], Json::number(2.0))
   assert_eq(preview["zz"], Json::number(3.0))
 }
+
+///|
+test "migrated projection rejects residual unknown fields in closed targets" {
+  let closed_plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(
+      @contract.parse_json(
+        "{\"fields\":{\"keep\":{\"type\":\"int\"},\"extra\":{\"type\":\"int\"}}}",
+      ),
+    ),
+    @contract.parse_contract(
+      @contract.parse_json("{\"fields\":{\"keep\":{\"type\":\"int\"}}}"),
+    ),
+    @contract.parse_json("{\"scale\":{\"keep\":2}}"),
+  )
+  let record = @contract.parse_json("{\"keep\":2,\"extra\":3}")
+  let expected =
+    #|{"ready":false,"passed":0,"total":1,"records":[{"index":0,"outcome":"target_rejected","details":[{"field":"extra","reason":"unknown_field"}]}]}
+  let (closed_report, closed_ready) = closed_plan.run([record])
+  assert_false(closed_ready)
+  assert_eq(closed_report, @contract.parse_json(expected))
+  let open_source_plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(
+      @contract.parse_json(
+        "{\"open\":true,\"fields\":{\"keep\":{\"type\":\"int\"}}}",
+      ),
+    ),
+    @contract.parse_contract(
+      @contract.parse_json("{\"fields\":{\"keep\":{\"type\":\"int\"}}}"),
+    ),
+    @contract.parse_json("{\"scale\":{\"keep\":2}}"),
+  )
+  let (open_report, open_ready) = open_source_plan.run([record])
+  assert_false(open_ready)
+  assert_eq(open_report, @contract.parse_json(expected))
+}
+
+///|
+test "migrated projection keeps open-target fields absent from the source" {
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(
+      @contract.parse_json(
+        "{\"open\":true,\"fields\":{\"known\":{\"type\":\"int\"}}}",
+      ),
+    ),
+    @contract.parse_contract(
+      @contract.parse_json(
+        "{\"open\":true,\"fields\":{\"known\":{\"type\":\"int\"},\"added\":{\"type\":\"int\",\"max\":10},\"flag\":{\"type\":\"bool\"}}}",
+      ),
+    ),
+    @contract.parse_json("{\"defaults\":{\"flag\":true}}"),
+  )
+  let record = @contract.parse_json("{\"known\":2,\"added\":99}")
+  let expected =
+    #|{"ready":false,"passed":0,"total":1,"records":[{"index":0,"outcome":"target_rejected","details":[{"field":"added","reason":"value_outside_domain"}]}]}
+  let (report, ready) = plan.run([record])
+  assert_false(ready)
+  assert_eq(report, @contract.parse_json(expected))
+}
+
+///|
+test "migrated projection catches required fields after a rename" {
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(
+      @contract.parse_json(
+        "{\"fields\":{\"keep\":{\"type\":\"int\"},\"old\":{\"type\":\"string\"}}}",
+      ),
+    ),
+    @contract.parse_contract(
+      @contract.parse_json(
+        "{\"fields\":{\"keep\":{\"type\":\"int\"},\"new\":{\"type\":\"string\"},\"old\":{\"type\":\"string\",\"required\":true}}}",
+      ),
+    ),
+    @contract.parse_json("{\"rename\":{\"old\":\"new\"}}"),
+  )
+  let record = @contract.parse_json("{\"keep\":1,\"old\":\"x\"}")
+  let expected =
+    #|{"ready":false,"passed":0,"total":1,"records":[{"index":0,"outcome":"target_rejected","details":[{"field":"old","reason":"required"}]}]}
+  for diagnostics in [true, false] {
+    let (report, ready) = plan.run([record], diagnostics~)
+    assert_false(ready)
+    assert_eq(report, @contract.parse_json(expected))
+  }
+}
+
+///|
+test "migrated projection matches touched-rule validation and preview isolation" {
+  let source =
+    #|{"open":true,"fields":{"a":{"type":"int"},"b":{"type":"int"},"n":{"type":"int"},"d":{"type":"int"},"mode":{"type":"string"},"flag":{"type":"string"},"note":{"type":"int","nullable":true},"keep00":{"type":"int"},"keep01":{"type":"int"},"keep02":{"type":"int"},"keep03":{"type":"int"},"keep04":{"type":"int"},"keep05":{"type":"int"},"keep06":{"type":"int"},"keep07":{"type":"int"},"keep08":{"type":"int"},"keep09":{"type":"int"}}}
+  let target =
+    #|{"open":true,"fields":{"zone":{"type":"int"},"n":{"type":"int","max":10},"d":{"type":"int","max":10},"mode":{"type":"string","allowed":["new","other"]},"flag":{"type":"bool"},"note":{"type":"int"},"keep00":{"type":"int"},"keep01":{"type":"int"},"keep02":{"type":"int"},"keep03":{"type":"int"},"keep04":{"type":"int"},"keep05":{"type":"int"},"keep06":{"type":"int"},"keep07":{"type":"int"},"keep08":{"type":"int"},"keep09":{"type":"int"}}}
+  let migration =
+    #|{"rename":{"a":"zone","b":"zone"},"merge_equal_renames":true,"scale":{"n":2},"divide":{"d":2},"remap":{"mode":{"old":"new"}},"defaults":{"flag":true},"replace_null":{"note":7}}
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(@contract.parse_json(source)),
+    @contract.parse_contract(@contract.parse_json(target)),
+    @contract.parse_json(migration),
+  )
+  let records = [
+    (
+      #|{"a":3,"b":3,"n":6,"d":4,"mode":"old","note":null,"extra":{"k":[1,2]}}
+    ),
+    (
+      #|{"a":3,"b":4,"n":1,"d":4,"mode":"old","note":null}
+    ),
+    (
+      #|{"a":3,"b":3,"n":1,"d":30,"mode":"old","note":null}
+    ),
+    (
+      #|{"a":3,"b":3,"n":1,"d":2,"mode":"bad","note":null}
+    ),
+    (
+      #|{"a":3,"b":3,"n":1,"d":2,"mode":"other","flag":"bad","note":null}
+    ),
+    (
+      #|{"a":3,"b":3,"n":1,"d":2,"mode":"new","note":null,"extra":{"k":[1,2]}}
+    ),
+    (
+      #|{"a":3,"b":3,"n":1,"d":2,"mode":"other","note":null,"keep00":5}
+    ),
+  ].map(raw => try! @contract.parse_json(raw))
+  let expected_outcomes = [
+    "target_rejected", "rename_collision", "target_rejected", "target_rejected",
+    "target_rejected", "ready", "ready",
+  ]
+  let expected_details = [
+    "{\"field\":\"n\",\"reason\":\"value_outside_domain\"}", "\"zone\"", "{\"field\":\"d\",\"reason\":\"value_outside_domain\"}",
+    "{\"field\":\"mode\",\"reason\":\"value_outside_domain\"}", "{\"field\":\"flag\",\"reason\":\"value_outside_domain\"}",
+  ]
+  for diagnostics in [true, false] {
+    let (report, ready) = plan.run(records, diagnostics~)
+    assert_false(ready)
+    guard report is Object(batch) && batch["records"] is Array(rows) else {
+      fail("expected migrated report rows")
+    }
+    assert_eq(batch["passed"], Json::number(2.0))
+    for i in 0..<records.length() {
+      guard rows[i] is Object(row) else { fail("expected migrated row") }
+      assert_eq(row["outcome"], Json::string(expected_outcomes[i]))
+    }
+    for i in 0..<expected_details.length() {
+      guard rows[i] is Object(row) else { fail("expected rejected row") }
+      let detail = if i == 1 {
+        @contract.parse_json(expected_details[i])
+      } else {
+        Json::array([@contract.parse_json(expected_details[i])])
+      }
+      assert_eq(row["details"], detail)
+    }
+    guard rows[5] is Object(ready_row) && rows[6] is Object(default_row) else {
+      fail("expected ready rows")
+    }
+    if diagnostics {
+      assert_eq(ready_row["details"], Json::null())
+      assert_eq(default_row["details"], Json::null())
+    } else {
+      guard ready_row["details"] is Object(preview) &&
+        preview["extra"] is Object(nested) &&
+        nested["k"] is Array(values) else {
+        fail("expected migrated preview")
+      }
+      assert_eq(preview["note"], Json::number(7.0))
+      assert_eq(preview["flag"], Json::boolean(true))
+      assert_eq(preview["mode"], Json::string("new"))
+      assert_eq(values, [Json::number(1.0), Json::number(2.0)])
+      guard records[5] is Object(original) &&
+        original["extra"] is Object(source_nested) &&
+        source_nested["k"] is Array(source_values) else {
+        fail("expected original migrated record")
+      }
+      values[0] = Json::number(9.0)
+      assert_eq(source_values, [Json::number(1.0), Json::number(2.0)])
+      guard default_row["details"] is Object(default_preview) else {
+        fail("expected defaulted preview")
+      }
+      assert_eq(default_preview["flag"], Json::boolean(true))
+      assert_eq(default_preview["keep00"], Json::number(5.0))
+    }
+  }
+}
+
+///|
+test "migrated projection can skip every target field when rules only remove retired ones" {
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(
+      @contract.parse_json(
+        "{\"open\":true,\"fields\":{\"a\":{\"type\":\"int\"},\"retired\":{\"type\":\"int\"}}}",
+      ),
+    ),
+    @contract.parse_contract(
+      @contract.parse_json(
+        "{\"open\":true,\"fields\":{\"a\":{\"type\":\"int\"}}}",
+      ),
+    ),
+    @contract.parse_json("{\"drop\":[\"retired\"]}"),
+  )
+  let record = @contract.parse_json(
+    "{\"a\":1,\"retired\":2,\"extra\":{\"k\":[1,2]}}",
+  )
+  let (full_report, full_ready) = plan.run([record])
+  assert_true(full_ready)
+  guard full_report is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(row) &&
+    row["details"] is Object(preview) &&
+    preview["extra"] is Object(nested) &&
+    nested["k"] is Array(values) else {
+    fail("expected full preview with empty projection")
+  }
+  assert_eq(preview.keys().to_array(), ["a", "extra"])
+  assert_eq(values, [Json::number(1.0), Json::number(2.0)])
+  guard record is Object(original) &&
+    original["extra"] is Object(source_nested) &&
+    source_nested["k"] is Array(source_values) else {
+    fail("expected original record")
+  }
+  values[0] = Json::number(9.0)
+  assert_eq(source_values, [Json::number(1.0), Json::number(2.0)])
+  let (diagnostic_report, diagnostic_ready) = plan.run(
+    [record],
+    diagnostics=true,
+  )
+  assert_true(diagnostic_ready)
+  guard diagnostic_report is Object(diagnostic_batch) &&
+    diagnostic_batch["records"] is Array(diagnostic_rows) &&
+    diagnostic_rows[0] is Object(diagnostic_row) else {
+    fail("expected diagnostics row")
+  }
+  assert_eq(diagnostic_row["details"], Json::null())
+}
+
+///|
+test "migrated projection preserves closed-target violation order" {
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(
+      @contract.parse_json(
+        "{\"fields\":{\"a\":{\"type\":\"int\"},\"b\":{\"type\":\"int\"},\"c\":{\"type\":\"int\"},\"d\":{\"type\":\"int\"},\"e\":{\"type\":\"int\"},\"f\":{\"type\":\"int\"}}}",
+      ),
+    ),
+    @contract.parse_contract(
+      @contract.parse_json(
+        "{\"fields\":{\"a\":{\"type\":\"int\",\"max\":5},\"b\":{\"type\":\"int\",\"required\":true},\"c\":{\"type\":\"int\",\"max\":10},\"d\":{\"type\":\"int\"},\"e\":{\"type\":\"int\"},\"f\":{\"type\":\"int\"}}}",
+      ),
+    ),
+    @contract.parse_json("{\"scale\":{\"c\":2}}"),
+  )
+  let record = @contract.parse_json("{\"a\":9,\"c\":100}")
+  let expected =
+    #|{"ready":false,"passed":0,"total":1,"records":[{"index":0,"outcome":"target_rejected","details":[{"field":"a","reason":"value_outside_domain"},{"field":"b","reason":"required"},{"field":"c","reason":"value_outside_domain"}]}]}
+  let (report, ready) = plan.run([record])
+  assert_false(ready)
+  assert_eq(report, @contract.parse_json(expected))
+}

@@ -313,6 +313,7 @@ pub struct Rehearsal {
   priv diagnostic_names : Array[String]
   priv complete_source_names : Array[String]?
   priv unchanged_target : Contract?
+  priv migrated_target : Contract?
 }
 
 ///|
@@ -349,6 +350,72 @@ fn unchanged_target_contract(source : Contract, target : Contract) -> Contract? 
     return None
   }
   if ordered.length() == target.ordered.length() {
+    return None
+  }
+  Some({
+    fields: Map(ordered),
+    ordered,
+    required_fields: ordered.filter(entry => entry.1.required),
+    open: true,
+  })
+}
+
+///|
+fn migrated_target_contract(
+  source : Contract,
+  target : Contract,
+  rules : Migration,
+) -> Contract? {
+  let touched : Map[String, Bool] = Map([])
+  for name in rules.renames.keys() {
+    touched[name] = true
+  }
+  for name in rules.renames.values() {
+    touched[name] = true
+  }
+  for name in rules.drops.keys() {
+    touched[name] = true
+  }
+  for name in rules.remaps.keys() {
+    touched[name] = true
+  }
+  for name in rules.numbers.keys() {
+    touched[name] = true
+  }
+  for name in rules.defaults.keys() {
+    touched[name] = true
+  }
+  for name in rules.null_replacements.keys() {
+    touched[name] = true
+  }
+  if !target.open {
+    if source.open {
+      return None
+    }
+    for (name, _) in source.ordered {
+      if rules.drops.contains(name) || rules.renames.contains(name) {
+        continue
+      }
+      if !target.fields.contains(name) {
+        return None
+      }
+    }
+  }
+  let ordered : Array[(String, Field)] = []
+  for entry in target.ordered {
+    let (name, next) = entry
+    let keep = touched.contains(name) ||
+      (match source.fields.get(name) {
+        Some(previous) =>
+          (next.required && !previous.required) ||
+          difference(previous, next) is Some(_)
+        None => source.open || next.required
+      })
+    if keep {
+      ordered.push(entry)
+    }
+  }
+  if ordered.length() >= target.ordered.length() {
     return None
   }
   Some({
@@ -439,6 +506,7 @@ pub fn prepare_rehearsal(
     diagnostic_names,
     complete_source_names,
     unchanged_target: unchanged_target_contract(source, target),
+    migrated_target: migrated_target_contract(source, target, rules),
     affected_names,
     rewrite_fields,
     null_replacement_names,
@@ -666,6 +734,7 @@ fn apply_batch(
     diagnostic_names,
     complete_source_names,
     unchanged_target,
+    migrated_target,
   } = plan
   let {
     renames,
@@ -911,6 +980,12 @@ fn apply_batch(
     let target_issues = if !needs_migration &&
       unchanged_target is Some(projected) {
       validate(projected, record)
+    } else if needs_migration && migrated_target is Some(projected) {
+      if projected.ordered.is_empty() {
+        []
+      } else {
+        validate(projected, updated)
+      }
     } else {
       validate(target, updated)
     }
