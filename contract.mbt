@@ -6,13 +6,13 @@ pub(all) suberror ContractError {
 ///|
 priv struct EnumValues {
   sorted : Array[String]
-  lookups : Array[Int32]
-  members : Array[Map[String, Unit]?]
+  mut lookups : Int32
+  mut members : Map[String, Unit]?
 }
 
 ///|
 fn EnumValues::from_sorted(sorted : Array[String]) -> EnumValues {
-  { sorted, lookups: [0], members: [None], }
+  { sorted, lookups: 0, members: None, }
 }
 
 ///|
@@ -20,7 +20,7 @@ fn EnumValues::contains(self : EnumValues, value : String) -> Bool {
   if self.sorted.length() <= 4 {
     return self.sorted.contains(value)
   }
-  match self.members[0] {
+  match self.members {
     Some(members) => members.contains(value)
     None => {
       let values = self.sorted
@@ -40,13 +40,13 @@ fn EnumValues::contains(self : EnumValues, value : String) -> Bool {
           high = middle
         }
       }
-      self.lookups[0] = self.lookups[0] + 1
-      if self.lookups[0] >= 64 {
+      self.lookups += 1
+      if self.lookups >= 64 {
         let members : Map[String, Unit] = Map([], capacity=values.length())
         for item in values {
           members[item] = ()
         }
-        self.members[0] = Some(members)
+        self.members = Some(members)
       }
       found
     }
@@ -499,6 +499,12 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   }
   let required = contract.required_fields.length()
   let count = values.length()
+  if count == 0 {
+    return contract.required_fields.map(entry => {
+      field: entry.0,
+      reason: "required",
+    })
+  }
   if required >= 24 && count <= required / 24 {
     return validate_sparse_required(contract, values)
   }

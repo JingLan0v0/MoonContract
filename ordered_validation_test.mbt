@@ -1,4 +1,33 @@
 ///|
+test "empty records return independent sorted required violations" {
+  for opened in [true, false] {
+    let fields : Map[String, Json] = Map([])
+    let names = Array::makei(64, i => "f" + (100 + i).to_string())
+    for i in 0..<64 {
+      fields[names[63 - i]] = Json::object(
+        Map([
+          ("type", Json::string("bool")),
+          ("required", Json::boolean(i % 2 == 1)),
+        ]),
+      )
+    }
+    let schema = @contract.parse_contract(
+      Json::object(
+        Map([("open", Json::boolean(opened)), ("fields", Json::object(fields))]),
+      ),
+    )
+    let row = Json::object(Map([]))
+    let first = @contract.validate(schema, row)
+    assert_eq(
+      first.map(x => (x.field, x.reason)),
+      Array::makei(32, i => (names[i * 2], "required")),
+    )
+    first.clear()
+    assert_eq(@contract.validate(schema, row).length(), 32)
+  }
+}
+
+///|
 test "wide ordered validation preserves fallback and ordered violations" {
   let fields : Map[String, Json] = Map([])
   let names = Array::makei(32, i => {

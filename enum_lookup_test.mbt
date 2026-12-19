@@ -91,6 +91,17 @@ test "duplicate allowed values are rejected after canonical ordering" {
 }
 
 ///|
+test "distinct enum indexes remain independent across the lookup threshold" {
+  let left = @contract.parse_contract(enum_contract(["a", "b", "c", "d", "e"]))
+  let right = @contract.parse_contract(enum_contract(["a", "b", "c", "d", "f"]))
+  for i in 0..<130 {
+    let row = enum_record(if i % 2 == 0 { "e" } else { "f" })
+    assert_eq(@contract.validate(left, row).is_empty(), i % 2 == 0)
+    assert_eq(@contract.validate(right, row).is_empty(), i % 2 != 0)
+  }
+}
+
+///|
 test "repeated lookups agree after the member index is built" {
   let names : Array[String] = []
   for i in 0..<32 {
