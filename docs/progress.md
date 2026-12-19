@@ -1,3 +1,8 @@
+# MoonContract 0.1.65
+
+Published on 2026-12-19. Validate only migration-touched or strengthened target fields after successful source validation, preserving fallback checks, diagnostics, and detached previews.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.64
 
 Published on 2026-12-19. Copy ordered records and patch sparse migration fields while preserving diagnostics and detached previews.

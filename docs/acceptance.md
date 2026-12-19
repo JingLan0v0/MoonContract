@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.65 publication on 2026-12-19
+
+Validate only migration-touched or strengthened target fields after successful source validation, preserving fallback checks, diagnostics, and detached previews.
+
+The release source `e4027b8602954ed904cc17bd33f754524a68f302` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/50469946340).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.65.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.65) and registry SHA-256 `09af9111a7167caef2ee8830e081be14573e48303339b505ce601b8a46cb440c`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.64 publication on 2026-12-19
 
 Copy ordered records and patch sparse migration fields while preserving diagnostics and detached previews.
