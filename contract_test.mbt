@@ -143,6 +143,27 @@ test "contract decoding retains diagnostic precedence" {
 }
 
 ///|
+test "late declaration inversions preserve required fields and error priority" {
+  let raw =
+    #|{"fields":{"x":{"nullable":true,"type":"bool","required":true},"zz":{"type":"bool"},"a":{"max":2,"required":true,"min":0,"type":"int"}}}
+  let schema = @contract.parse_contract(@contract.parse_json(raw))
+  assert_eq(
+    @contract.validate(schema, @contract.parse_json("{}")).map(v => v.field),
+    ["a", "x"],
+  )
+  assert_true(
+    @contract.validate(schema, @contract.parse_json("{\"x\":null,\"a\":2}")).is_empty(),
+  )
+  let bad =
+    #|{"fields":{"x":{"type":"other"},"zz":false,"a":{"required":1,"max":0,"unexpected":false,"type":"bool"}}}
+  try @contract.parse_contract(@contract.parse_json(bad)) |> ignore catch {
+    @contract.ContractError(message) => assert_eq(message, "a: unknown key max")
+  } noraise {
+    _ => fail("accepted invalid declaration")
+  }
+}
+
+///|
 test "sparse open validation skips unknown-field collection and keeps order" {
   let fields : Map[String, Json] = Map([], capacity=64)
   for i in 0..<64 {
@@ -347,4 +368,45 @@ test "multi-value string enums keep the member lookup semantics" {
     ),
   )
   assert_eq(@contract.validate(schema, wrong).length(), 64)
+}
+
+///|
+test "validation and rehearsal own each violation object independently" {
+  let raw =
+    #|{"mode":"validate","contract":{"fields":{"a":{"type":"bool","required":true}}},"record":{"b":1}}
+  let request = @contract.parse_json(raw)
+  let (report, passed) = @contract.execute(request)
+  assert_false(passed)
+  guard report is Object(result) &&
+    result["violations"] is Array(items) &&
+    items[0] is Object(first) &&
+    request is Object(input) else {
+    fail("missing violations")
+  }
+  let expected =
+    #|[{"field":"a","reason":"required"},{"field":"b","reason":"unknown_field"}]
+  assert_eq(result["violations"].stringify(), expected)
+  let schema = @contract.parse_contract(input["contract"])
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let (batch, _) = plan.run([input["record"], input["record"]])
+  guard batch is Object(summary) &&
+    summary["records"] is Array(rows) &&
+    rows[0] is Object(one) &&
+    rows[1] is Object(two) &&
+    one["details"] is Array(issues) &&
+    issues[0] is Object(issue) else {
+    fail("missing rehearsal diagnostics")
+  }
+  first["reason"] = Json::null()
+  assert_eq(one["details"].stringify(), expected)
+  issue["field"] = Json::null()
+  assert_eq(two["details"].stringify(), expected)
+  assert_eq(issues[1], items[1])
+  let (again, _) = @contract.execute(request)
+  guard again is Object(fresh) else { fail("missing report") }
+  assert_eq(fresh["violations"].stringify(), expected)
 }

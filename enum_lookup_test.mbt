@@ -29,6 +29,25 @@ test "an out-of-order allowed list accepts exactly its members" {
 }
 
 ///|
+test "short enum lookups stay exact across repeated hits and misses" {
+  for names in [["", "🐟"], ["", "🐟", "A"], ["", "🐟", "A", "é"]] {
+    let schema = @contract.parse_contract(enum_contract(names))
+    for _ in 0..<70 {
+      for value in ["", "🐟", "A", "a", "é", "é"] {
+        let valid = @contract.validate(schema, enum_record(value)).is_empty()
+        assert_eq(valid, names.contains(value))
+      }
+    }
+    assert_eq(
+      @contract.validate(schema, @contract.parse_json("{\"mode\":null}")).map(v => {
+        v.reason
+      }),
+      ["value_outside_domain"],
+    )
+  }
+}
+
+///|
 test "the longest allowed list resolves both ends and the middle" {
   let names : Array[String] = []
   for i in 0..<32 {

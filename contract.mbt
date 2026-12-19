@@ -17,6 +17,9 @@ fn EnumValues::from_sorted(sorted : Array[String]) -> EnumValues {
 
 ///|
 fn EnumValues::contains(self : EnumValues, value : String) -> Bool {
+  if self.sorted.length() <= 4 {
+    return self.sorted.contains(value)
+  }
   match self.members[0] {
     Some(members) => members.contains(value)
     None => {
@@ -69,6 +72,7 @@ pub struct Contract {
   priv fields : Map[String, Field]
   priv ordered : Array[(String, Field)]
   priv required_fields : Array[(String, Field)]
+  priv mut witness_template : Map[String, Json]?
   priv open : Bool
 }
 
@@ -192,7 +196,7 @@ fn decode_field(value : Json) -> Field raise ContractError {
   let mut allowed : Json? = None
   let mut required : Json? = None
   let mut nullable : Json? = None
-  for key, raw in obj {
+  obj.each((key, raw) => {
     match key {
       "type" => ()
       "required" => required = Some(raw)
@@ -202,7 +206,7 @@ fn decode_field(value : Json) -> Field raise ContractError {
       "allowed" if kind == "string" => allowed = Some(raw)
       _ => raise ContractError("unknown key " + key)
     }
-  }
+  })
   let domain = match kind {
     "int" => {
       let low = integer_bound(minimum, -1000000)
@@ -257,39 +261,42 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
   let declarations_by_name : Array[(String, Json)] = Array(
     capacity=declarations.length(),
   )
-  for name, declaration in declarations {
+  let mut ordered_names = true
+  declarations.each((name, declaration) => {
     let length = name.length()
     if length == 0 || length > 64 {
       raise ContractError("field names must contain 1..64 UTF-16 units")
     }
-    declarations_by_name.push((name, declaration))
-  }
-  let mut ordered_names = true
-  let declaration_count = declarations_by_name.length()
-  for i in 1..<declaration_count {
-    if declarations_by_name[i - 1].0 > declarations_by_name[i].0 {
+    if ordered_names &&
+      declarations_by_name.last() is Some((previous, _)) &&
+      previous > name {
       ordered_names = false
-      break
     }
-  }
+    declarations_by_name.push((name, declaration))
+  })
   if !ordered_names {
     declarations_by_name.sort_by_key(entry => entry.0)
   }
   let ordered : Array[(String, Field)] = Array(
     capacity=declarations_by_name.length(),
   )
+  let required_fields : Array[(String, Field)] = []
   for (name, declaration) in declarations_by_name {
     let field = decode_field(declaration) catch {
       ContractError(message) => raise ContractError(name + ": " + message)
     }
     fields[name] = field
-    ordered.push((name, field))
+    let entry = (name, field)
+    ordered.push(entry)
+    if field.required {
+      required_fields.push(entry)
+    }
   }
-  let required_fields = ordered.filter(entry => entry.1.required)
   {
     fields,
     ordered,
     required_fields,
+    witness_template: None,
     open: match obj.get("open") {
       None | Some(False) => false
       Some(True) => true
@@ -386,24 +393,21 @@ fn validate_record_fields(
 }
 
 ///|
-fn validate_complete_record(
+fn validate_ordered_record(
   contract : Contract,
   values : Map[String, Json],
 ) -> Array[Violation] {
   let violations : Array[Violation] = []
   let mut known = 0
-  let mut ordered_values = Some(values.iter())
+  let entries = values.iter()
+  let mut current = entries.next()
   for (name, field) in contract.ordered {
-    let value = match ordered_values {
-      Some(entries) =>
-        match entries.next() {
-          Some((key, value)) if key == name => Some(value)
-          _ => {
-            ordered_values = None
-            values.get(name)
-          }
-        }
-      None => values.get(name)
+    let value = match current {
+      Some((key, value)) if key == name => {
+        current = entries.next()
+        Some(value)
+      }
+      _ => values.get(name)
     }
     match value {
       None if field.required =>
@@ -433,6 +437,40 @@ fn validate_complete_record(
 }
 
 ///|
+fn validate_sparse_required(
+  contract : Contract,
+  values : Map[String, Json],
+) -> Array[Violation] {
+  let ordered = contract.ordered
+  let supplied : Array[Json?] = Array::make(ordered.length(), None)
+  let extra : Array[String] = []
+  values.each((key, value) => {
+    match ordered.binary_search_by(entry => entry.0.compare(key)) {
+      Ok(index) => supplied[index] = Some(value)
+      Err(_) if !contract.open => extra.push(key)
+      Err(_) => ()
+    }
+  })
+  let violations : Array[Violation] = Array(
+    capacity=contract.required_fields.length(),
+  )
+  for index, (name, field) in ordered {
+    match supplied[index] {
+      None if field.required =>
+        violations.push({ field: name, reason: "required", })
+      Some(value) if !accepts_value(field, value) =>
+        violations.push({ field: name, reason: "value_outside_domain", })
+      _ => ()
+    }
+  }
+  extra.sort()
+  for name in extra {
+    violations.push({ field: name, reason: "unknown_field", })
+  }
+  violations
+}
+
+///|
 pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   guard record is Object(values) else {
     return [{ field: "", reason: "record_must_be_object", }]
@@ -441,14 +479,17 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   let declared = ordered.length()
   let required = contract.required_fields.length()
   let count = values.length()
+  if required >= 24 && count <= required / 24 {
+    return validate_sparse_required(contract, values)
+  }
   if count <= declared / 2 - required ||
     (!contract.open && count > declared && required <= declared / 2) {
     return validate_record_fields(contract, values)
   }
   if count >= 16 &&
-    count == declared &&
+    count <= declared &&
     values.keys().next() == Some(ordered.unsafe_get(0).0) {
-    return validate_complete_record(contract, values)
+    return validate_ordered_record(contract, values)
   }
   let violations : Array[Violation] = []
   let mut known = 0

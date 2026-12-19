@@ -80,6 +80,9 @@ fn difference(source_field : Field, target_field : Field) -> Json? {
 
 ///|
 fn required_record(source : Contract) -> Map[String, Json] {
+  if source.witness_template is Some(record) {
+    return record
+  }
   let record : Map[String, Json] = Map(
     [],
     capacity=source.required_fields.length() + 1,
@@ -87,12 +90,13 @@ fn required_record(source : Contract) -> Map[String, Json] {
   for (name, field) in source.required_fields {
     record[name] = sample(field.domain)
   }
+  source.witness_template = Some(record)
   record
 }
 
 ///|
-fn witness(base : Map[String, Json], extra : (String, Json)?) -> Json {
-  let record = base.copy()
+fn witness(source : Contract, extra : (String, Json)?) -> Json {
+  let record = required_record(source).copy()
   if extra is Some((name, value)) {
     record[name] = value
   }
@@ -104,47 +108,42 @@ fn witness(base : Map[String, Json], extra : (String, Json)?) -> Json {
 /// Each finding carries a record admitted by source and rejected by target.
 pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
   let findings : Array[Finding] = []
-  let mut baseline : Map[String, Json]? = None
-  let make_witness = fn(extra : (String, Json)?) {
-    let base = match baseline {
-      Some(saved) => saved
-      None => {
-        let record = required_record(source)
-        baseline = Some(record)
-        record
+  let retired : Array[(String, Field)] = []
+  let source_count = source.ordered.length()
+  let mut cursor = 0
+  for (name, next) in target.ordered {
+    let mut previous : Field? = None
+    while cursor < source_count {
+      let entry = source.ordered[cursor]
+      if entry.0 == name {
+        previous = Some(entry.1)
+        cursor += 1
+        break
       }
-    }
-    witness(base, extra)
-  }
-  let source_fields = source.fields
-  let target_fields = target.fields
-  let mut matched_source_fields = 0
-  for index, (name, next) in target.ordered {
-    let previous = if index < source.ordered.length() &&
-      source.ordered[index] is (old_name, field) &&
-      old_name == name {
-      Some(field)
-    } else {
-      source_fields.get(name)
+      if entry.0 > name {
+        break
+      }
+      if !target.open {
+        retired.push(entry)
+      }
+      cursor += 1
     }
     if next.required && !(previous is Some(field) && field.required) {
       findings.push({
         field: name,
         reason: "new_required",
-        witness: make_witness(None),
+        witness: witness(source, None),
       })
     }
     match previous {
-      Some(field) => {
-        matched_source_fields += 1
+      Some(field) =>
         if difference(field, next) is Some(value) {
           findings.push({
             field: name,
             reason: "narrowed_domain",
-            witness: make_witness(Some((name, value))),
+            witness: witness(source, Some((name, value))),
           })
         }
-      }
       None if source.open => {
         let rejected = if next.nullable {
           Json::array([])
@@ -154,23 +153,22 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
         findings.push({
           field: name,
           reason: "previously_unrestricted",
-          witness: make_witness(Some((name, rejected))),
+          witness: witness(source, Some((name, rejected))),
         })
       }
       None => ()
     }
   }
   if !target.open {
-    if matched_source_fields < source.ordered.length() {
-      for (name, field) in source.ordered {
-        if !target_fields.contains(name) {
-          findings.push({
-            field: name,
-            reason: "removed_field",
-            witness: make_witness(Some((name, sample(field.domain)))),
-          })
-        }
-      }
+    for index in cursor..<source_count {
+      retired.push(source.ordered[index])
+    }
+    for (name, field) in retired {
+      findings.push({
+        field: name,
+        reason: "removed_field",
+        witness: witness(source, Some((name, sample(field.domain)))),
+      })
     }
     if source.open {
       let mut extra = "_extra"
@@ -182,7 +180,7 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
       findings.push({
         field: extra,
         reason: "closed_record",
-        witness: make_witness(Some((extra, Json::null()))),
+        witness: witness(source, Some((extra, Json::null()))),
       })
     }
   }

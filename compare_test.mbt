@@ -110,3 +110,66 @@ test "field replacement still reports the retirement in a closed contract" {
     assert_false(@contract.validate(target, finding.witness).is_empty())
   }
 }
+
+///|
+test "interleaved changes keep retired witnesses last and independent" {
+  let before =
+    #|{"open":true,"fields":{"z":{"type":"int"},"a":{"type":"int"},"d":{"type":"bool","required":true},"f":{"type":"bool"},"h":{"type":"int"}}}
+  let after =
+    #|{"fields":{"b":{"type":"string","nullable":true,"required":true},"d":{"type":"bool","required":true},"g":{"type":"bool","nullable":true},"h":{"type":"int","min":0}}}
+  let a = @contract.parse_contract(@contract.parse_json(before))
+  let b = @contract.parse_contract(@contract.parse_json(after))
+  let findings = @contract.compare(a, b)
+  assert_eq(findings.map(f => (f.field, f.reason)), [
+    ("b", "new_required"),
+    ("b", "previously_unrestricted"),
+    ("g", "previously_unrestricted"),
+    ("h", "narrowed_domain"),
+    ("a", "removed_field"),
+    ("f", "removed_field"),
+    ("z", "removed_field"),
+    ("_extra", "closed_record"),
+  ])
+  for finding in findings {
+    assert_true(@contract.validate(a, finding.witness).is_empty())
+    assert_false(@contract.validate(b, finding.witness).is_empty())
+  }
+  assert_true(@contract.compare(b, a).is_empty())
+  guard findings[1].witness is Object(row) && row["b"] is Array(items) else {
+    fail("missing witness")
+  }
+  items.push(Json::null())
+  row["d"] = Json::null()
+  assert_eq(findings[2].witness, @contract.parse_json("{\"d\":false,\"g\":[]}"))
+  assert_eq(
+    @contract.compare(a, b)[1].witness,
+    @contract.parse_json("{\"d\":false,\"b\":[]}"),
+  )
+}
+
+///|
+test "using one source with multiple targets keeps each witness independent" {
+  let original =
+    #|{"fields":{"p":{"type":"int","min":2,"max":8,"required":true},"q":{"type":"string","allowed":["a","b"],"required":true}}}
+  let first =
+    #|{"open":true,"fields":{"p":{"type":"int","max":7}}}
+  let second =
+    #|{"open":true,"fields":{"q":{"type":"string","allowed":["a"]}}}
+  let source = @contract.parse_contract(@contract.parse_json(original))
+  let a = @contract.parse_contract(@contract.parse_json(first))
+  let b = @contract.parse_contract(@contract.parse_json(second))
+  let example = @contract.compare(source, a)[0].witness
+  guard example is Object(fields) else { fail("expected witness") }
+  fields.remove("q")
+  fields["p"] = Json::null()
+  fields["extra"] = Json::boolean(true)
+  assert_eq(
+    @contract.compare(source, b)[0].witness,
+    @contract.parse_json("{\"p\":2,\"q\":\"b\"}"),
+  )
+  assert_eq(
+    @contract.compare(source, a)[0].witness,
+    @contract.parse_json("{\"p\":8,\"q\":\"a\"}"),
+  )
+  assert_true(@contract.compare(source, source).is_empty())
+}

@@ -45,11 +45,12 @@ fn read_remaps(
     Map([])
   }
   let has_drops = !drops.is_empty()
-  for name, raw_choices in remaps {
+  let has_moves = !moves.is_empty()
+  remaps.each((name, raw_choices) => {
     if has_drops && drops.contains(name) {
       raise ContractError("cannot drop and remap the same field: " + name)
     }
-    let dest = moves.get(name).unwrap_or(name)
+    let dest = if has_moves { moves.get(name).unwrap_or(name) } else { name }
     guard source.fields.get(name) is Some(old_field) &&
       target.fields.get(dest) is Some(new_field) else {
       raise ContractError(
@@ -72,7 +73,7 @@ fn read_remaps(
       Map([])
     }
     let remap_to_null = new_field.nullable && new_field.domain is Text(_)
-    for label, replacement in choices {
+    choices.each((label, replacement) => {
       if label.length() > 128 || !accepts_text(old_field.domain, label) {
         raise ContractError("remap key must be a valid source choice: " + name)
       }
@@ -90,9 +91,9 @@ fn read_remaps(
       if !reuse_choices {
         copy[label] = replacement
       }
-    }
+    })
     validated[name] = copy
-  }
+  })
   validated
 }
 
@@ -288,20 +289,6 @@ fn check_entry(code : String, position : Int32, details : Json) -> Json {
 }
 
 ///|
-fn migration_issues(items : Array[Violation]) -> Json {
-  Json::array(
-    items.map(item => {
-      Json::object(
-        Map([
-          ("field", Json::string(item.field)),
-          ("reason", Json::string(item.reason)),
-        ]),
-      )
-    }),
-  )
-}
-
-///|
 pub struct Rehearsal {
   priv source : Contract
   priv target : Contract
@@ -356,6 +343,7 @@ fn unchanged_target_contract(source : Contract, target : Contract) -> Contract? 
     fields: Map(ordered),
     ordered,
     required_fields: ordered.filter(entry => entry.1.required),
+    witness_template: None,
     open: true,
   })
 }
@@ -422,6 +410,7 @@ fn migrated_target_contract(
     fields: Map(ordered),
     ordered,
     required_fields: ordered.filter(entry => entry.1.required),
+    witness_template: None,
     open: true,
   })
 }
@@ -474,7 +463,10 @@ pub fn prepare_rehearsal(
   } else {
     Some(source.ordered.map(entry => entry.0))
   }
-  let diagnostic_names = if !target.open {
+  let can_migrate = !affected_names.is_empty() ||
+    !default_names.is_empty() ||
+    !null_replacement_names.is_empty()
+  let diagnostic_names = if !target.open || !can_migrate {
     []
   } else if complete_source_names is Some(names) {
     let selected : Array[String] = Array(capacity=names.length())
@@ -506,7 +498,11 @@ pub fn prepare_rehearsal(
     diagnostic_names,
     complete_source_names,
     unchanged_target: unchanged_target_contract(source, target),
-    migrated_target: migrated_target_contract(source, target, rules),
+    migrated_target: if can_migrate {
+      migrated_target_contract(source, target, rules)
+    } else {
+      None
+    },
     affected_names,
     rewrite_fields,
     null_replacement_names,
@@ -630,28 +626,28 @@ fn detach_preview_fields(
     }
   }
   let root_path = { checkpoint: Json::null(), window: 0, distance: 0, }
-  for name, value in fields {
+  fields.each((name, value) => {
     match value {
       Object(_) | Array(_) => fields[name] = copy_child(value, root_path)
       _ => ()
     }
-  }
+  })
   while tasks.pop() is Some(task) {
     match task {
       PreviewObjectTask(source, target, path) =>
-        for name, value in source {
+        source.each((name, value) => {
           match value {
             Object(_) | Array(_) => target[name] = copy_child(value, path)
             _ => ()
           }
-        }
+        })
       PreviewObjectBuildTask(source, target, path) =>
-        for name, value in source {
+        source.each((name, value) => {
           match value {
             Object(_) | Array(_) => target[name] = copy_child(value, path)
             _ => target[name] = value
           }
-        }
+        })
       PreviewArrayTask(source, target, path) =>
         for index, value in source {
           match value {
@@ -661,6 +657,20 @@ fn detach_preview_fields(
         }
     }
   }
+}
+
+///|
+fn preview_keys_sorted(record : Map[String, Json]) -> Bool {
+  let keys = record.keys()
+  guard keys.next() is Some(first) else { return true }
+  let mut previous = first
+  while keys.next() is Some(name) {
+    if previous > name {
+      return false
+    }
+    previous = name
+  }
+  true
 }
 
 ///|
@@ -760,7 +770,7 @@ fn apply_batch(
   let entries = records.mapi((i, record) => {
     let source_issues = validate(source, record)
     if source_issues.length() > 0 {
-      return check_entry("source_rejected", i, migration_issues(source_issues))
+      return check_entry("source_rejected", i, violations_json(source_issues))
     }
     guard record is Object(original) else {
       abort("validated record must be an object")
@@ -787,11 +797,18 @@ fn apply_batch(
     let updated = if !include_values && !needs_migration {
       record
     } else if !needs_migration &&
-      complete_source_names is Some(names) &&
-      names.length() >= 16 &&
-      names.length() == original.length() &&
-      original.capacity() / 4 <= names.length() &&
-      keys_match_preview_order(original, names) {
+      original.capacity() / 4 <= original.length() &&
+      (match complete_source_names {
+        Some(names) =>
+          names.length() >= 16 &&
+          names.length() == original.length() &&
+          keys_match_preview_order(original, names)
+        None =>
+          target.open &&
+          name_cache is None &&
+          (!cache_open_names || original.length() < 32) &&
+          preview_keys_sorted(original)
+      }) {
       Json::object(original.copy())
     } else {
       let complete_order = match complete_source_names {
@@ -835,9 +852,8 @@ fn apply_batch(
         original.capacity() / 4 <= original.length()
       let sparse_copy = needs_migration &&
         !has_renames &&
-        !has_drops &&
         original.length() == original_names.length() &&
-        original.capacity() / 4 <= original.length() &&
+        original.capacity() / 4 <= capacity &&
         affected_names.length() + null_replacement_names.length() <
         original.length() / 2 &&
         keys_match_preview_order(original, original_names)
@@ -849,6 +865,10 @@ fn apply_batch(
       if needs_migration {
         if sparse_copy {
           for name in affected_names {
+            if has_drops && drops.contains(name) {
+              changed.remove(name)
+              continue
+            }
             match original.get(name) {
               Some(value) =>
                 match value {
@@ -990,7 +1010,7 @@ fn apply_batch(
       validate(target, updated)
     }
     if !target_issues.is_empty() {
-      return check_entry("target_rejected", i, migration_issues(target_issues))
+      return check_entry("target_rejected", i, violations_json(target_issues))
     }
     passed += 1
     let details = if include_values {

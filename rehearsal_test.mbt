@@ -1534,3 +1534,200 @@ test "migrated projection preserves closed-target violation order" {
   assert_false(ready)
   assert_eq(report, @contract.parse_json(expected))
 }
+
+///|
+test "compact preview leaves stay independent when reused and later nested" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"open\":true,\"fields\":{\"n\":{\"type\":\"int\"}}}",
+    ),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{\"scale\":{\"n\":2}}"),
+  )
+  let leaf = @contract.parse_json("{\"id\":1,\"weight\":2.500,\"label\":null}")
+  let record = Json::object(
+    Map([("n", Json::number(3.0)), ("events", Json::array([leaf, leaf]))]),
+  )
+  let (result, ready) = plan.run([record])
+  assert_true(ready)
+  guard result is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(row) &&
+    row["details"] is Object(details) &&
+    details["events"] is Array(events) &&
+    events[0] is Object(left) &&
+    events[1] is Object(right) &&
+    leaf is Object(original) else {
+    fail("missing events")
+  }
+  assert_eq(details["n"], Json::number(6.0))
+  assert_eq(left["weight"].stringify(), "2.500")
+  left["id"] = Json::null()
+  assert_eq(right["id"], Json::number(1.0))
+  assert_eq(original["id"], Json::number(1.0))
+  original["label"] = Json::array([leaf])
+  try plan.run([record]) |> ignore catch {
+    @contract.ContractError(message) =>
+      assert_eq(message, "preview cannot copy cyclic JSON")
+  } noraise {
+    _ => fail("cycle introduced after a successful run")
+  }
+  assert_eq(right["label"], Json::null())
+}
+
+///|
+test "empty rule sets still enforce target constraints in both report modes" {
+  let source =
+    #|{"open":true,"fields":{"a":{"type":"int"},"b":{"type":"bool"},"c":{"type":"int"}}}
+  let target =
+    #|{"open":true,"fields":{"a":{"type":"int","max":4},"b":{"type":"bool","required":true},"c":{"type":"int"}}}
+  let rules =
+    #|{"drop":[],"defaults":{},"rename":{},"remap":{},"replace_null":{},"divide":{},"scale":{}}
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(@contract.parse_json(source)),
+    @contract.parse_contract(@contract.parse_json(target)),
+    @contract.parse_json(rules),
+  )
+  let valid = @contract.parse_json("{\"b\":false,\"a\":1,\"extra\":[1]}")
+  let invalid = @contract.parse_json("{\"a\":6}")
+  let errors =
+    #|[{"field":"a","reason":"value_outside_domain"},{"field":"b","reason":"required"}]
+  for diagnostics in [true, false] {
+    let (result, ready) = plan.run([valid, invalid], diagnostics~)
+    assert_false(ready)
+    guard result is Object(batch) &&
+      batch["records"] is Array(rows) &&
+      rows[0] is Object(accepted) &&
+      rows[1] is Object(rejected) else {
+      fail("expected two results")
+    }
+    assert_eq(
+      accepted["details"],
+      if diagnostics {
+        Json::null()
+      } else {
+        valid
+      },
+    )
+    assert_eq(rejected["outcome"], Json::string("target_rejected"))
+    assert_eq(rejected["details"], @contract.parse_json(errors))
+  }
+}
+
+///|
+test "sparse drops preserve preview order and skip discarded cyclic values" {
+  let source =
+    #|{"open":true,"fields":{"x10":{"type":"int"},"x11":{"type":"string","nullable":true}}}
+  let target =
+    #|{"open":true,"fields":{"x10":{"type":"int"},"x11":{"type":"string"},"x13":{"type":"bool","required":true}}}
+  let rules =
+    #|{"drop":["x99","x14","x12"],"scale":{"x10":2},"replace_null":{"x11":"ok"},"defaults":{"x13":true}}
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(@contract.parse_json(source)),
+    @contract.parse_contract(@contract.parse_json(target)),
+    @contract.parse_json(rules),
+  )
+  let cycle : Array[Json] = []
+  cycle.push(Json::array(cycle))
+  for capacity in [21, 65536] {
+    let fields : Map[String, Json] = Map([], capacity~)
+    let expected : Array[String] = []
+    for i in 10..<32 {
+      let name = "x" + i.to_string()
+      if i == 13 {
+        continue
+      }
+      fields[name] = match i {
+        11 => Json::null()
+        12 => Json::array(cycle)
+        _ => Json::number(i.to_double())
+      }
+      if i != 12 && i != 14 {
+        expected.push(name)
+      }
+    }
+    expected.push("x13")
+    let (result, ready) = plan.run([Json::object(fields)])
+    assert_true(ready)
+    guard result is Object(batch) &&
+      batch["records"] is Array(rows) &&
+      rows[0] is Object(row) &&
+      row["details"] is Object(details) else {
+      fail("expected migrated record")
+    }
+    assert_eq(details.keys().to_array(), expected)
+    assert_eq(details["x10"], Json::number(20.0))
+    assert_eq(details["x11"], Json::string("ok"))
+    assert_eq(details["x13"], Json::boolean(true))
+    assert_true(details.capacity() <= details.length() * 4)
+    assert_true(fields.contains("x12"))
+    assert_eq(fields["x14"], Json::number(14.0))
+    assert_eq(fields["x10"], Json::number(10.0))
+  }
+}
+
+///|
+test "open previews preserve order and ownership across a late inversion" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json("{\"open\":true,\"fields\":{}}"),
+  )
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json("{}"),
+  )
+  let original = @contract.parse_json("{\"\":0,\"z\":1,\"aa\":2,\"🐟\":[3]}")
+  let shuffled = @contract.parse_json("{\"\":0,\"z\":1,\"🐟\":[3],\"aa\":2}")
+  let (result, ready) = plan.run([original, shuffled, original])
+  assert_true(ready)
+  guard result is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(one) &&
+    rows[1] is Object(two) &&
+    rows[2] is Object(three) &&
+    one["details"] is Object(preview) &&
+    preview["🐟"] is Array(nested) else {
+    fail("missing preview")
+  }
+  let expected = original.stringify()
+  assert_eq(one["details"].stringify(), expected)
+  assert_eq(two["details"].stringify(), expected)
+  nested.push(Json::null())
+  preview.remove("aa")
+  assert_eq(three["details"].stringify(), expected)
+  assert_eq(original.stringify(), expected)
+}
+
+///|
+test "remap validation follows field and choice order before later rules" {
+  let before =
+    #|{"fields":{"old":{"type":"string","allowed":["a","b"]},"keep":{"type":"string"}}}
+  let after =
+    #|{"fields":{"new":{"type":"string","allowed":["ok"]},"keep":{"type":"string"}}}
+  let source = @contract.parse_contract(@contract.parse_json(before))
+  let target = @contract.parse_contract(@contract.parse_json(after))
+  let first_value =
+    #|{"rename":{"old":"new"},"remap":{"old":{"a":"bad","c":"ok"},"keep":{"x":false}},"scale":{"old":-1}}
+  let first_key =
+    #|{"rename":{"old":"new"},"remap":{"old":{"c":"bad","a":"bad"},"keep":{"x":false}}}
+  let first_field =
+    #|{"rename":{"old":"new"},"remap":{"keep":{"x":false},"old":{"c":"bad"}}}
+  for
+    (text, expected) in [
+      (first_value, "remap value must be a valid target choice: new"),
+      (first_key, "remap key must be a valid source choice: old"),
+      (first_field, "remap value must be a valid target choice: keep"),
+    ] {
+    try
+      @contract.prepare_rehearsal(source, target, @contract.parse_json(text))
+      |> ignore
+    catch {
+      @contract.ContractError(message) => assert_eq(message, expected)
+    } noraise {
+      _ => fail("accepted invalid remap")
+    }
+  }
+}

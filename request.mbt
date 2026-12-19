@@ -1,4 +1,19 @@
 ///|
+let violation_members : Map[String, (Violation) -> Json] = Map([
+  ("field", item => Json::string(item.field)),
+  ("reason", item => Json::string(item.reason)),
+])
+
+///|
+fn violations_json(items : Array[Violation]) -> Json {
+  Json::array(
+    items.map(item => {
+      Json::object(violation_members.map((_, read) => read(item)))
+    }),
+  )
+}
+
+///|
 fn finding_json(finding : Finding) -> Json {
   Json::object(
     Map([
@@ -80,19 +95,11 @@ pub fn execute(value : Json) -> (Json, Bool) raise ContractError {
       }
       let faults = validate(parse_contract(declaration), record)
       let passed = faults.is_empty()
-      let entries = faults.map(fault => {
-        Json::object(
-          Map([
-            ("field", Json::string(fault.field)),
-            ("reason", Json::string(fault.reason)),
-          ]),
-        )
-      })
       (
         Json::object(
           Map([
             ("valid", Json::boolean(passed)),
-            ("violations", Json::array(entries)),
+            ("violations", violations_json(faults)),
           ]),
         ),
         passed,

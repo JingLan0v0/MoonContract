@@ -56,3 +56,80 @@ test "wide ordered validation preserves fallback and ordered violations" {
   }
   assert_true(@contract.validate(schema, Json::object(values)).is_empty())
 }
+
+///|
+test "validation after optional gaps still checks late keys and new values" {
+  let fields : Map[String, Json] = Map([])
+  let values : Map[String, Json] = Map([])
+  for i in 10..<42 {
+    let name = i.to_string()
+    fields[name] = Json::object(
+      Map([
+        ("type", Json::string("bool")),
+        ("required", Json::boolean(i % 2 == 0)),
+      ]),
+    )
+    if i % 2 == 0 && i != 14 {
+      values[name] = Json::boolean(true)
+    }
+  }
+  values["41"] = Json::boolean(false)
+  let schema = @contract.parse_contract(
+    Json::object(Map([("fields", Json::object(fields))])),
+  )
+  let record = Json::object(values)
+  assert_eq(@contract.validate(schema, record).map(v => v.field), ["14"])
+  values["38"] = Json::null()
+  values["14"] = Json::boolean(false)
+  values["11"] = Json::null()
+  values["00"] = Json::null()
+  assert_eq(@contract.validate(schema, record).map(v => (v.field, v.reason)), [
+    ("11", "value_outside_domain"),
+    ("38", "value_outside_domain"),
+    ("00", "unknown_field"),
+  ])
+}
+
+///|
+test "sparse rows interleave valid, invalid and missing fields before extras" {
+  let declarations : Map[String, Json] = Map([])
+  let required = @contract.parse_json("{\"type\":\"bool\",\"required\":true}")
+  for i in 10..<74 {
+    declarations["f" + i.to_string()] = required
+  }
+  let row = @contract.parse_json("{\"f73\":true,\"f11\":null}")
+  let extra = @contract.parse_json("{\"zzzz\":0,\"a\":1}")
+  for opened in [false, true] {
+    let schema = @contract.parse_contract(
+      Json::object(
+        Map([
+          ("fields", Json::object(declarations)),
+          ("open", Json::boolean(opened)),
+        ]),
+      ),
+    )
+    let expected = [("f10", "required"), ("f11", "value_outside_domain")]
+    for i in 12..<73 {
+      expected.push(("f" + i.to_string(), "required"))
+    }
+    assert_eq(
+      @contract.validate(schema, row).map(v => (v.field, v.reason)),
+      expected,
+    )
+    let missing = Array::makei(64, i => ("f" + (i + 10).to_string(), "required"))
+    assert_eq(
+      @contract.validate(schema, @contract.parse_json("{}")).map(v => {
+        (v.field, v.reason)
+      }),
+      missing,
+    )
+    if !opened {
+      missing.push(("a", "unknown_field"))
+      missing.push(("zzzz", "unknown_field"))
+    }
+    assert_eq(
+      @contract.validate(schema, extra).map(v => (v.field, v.reason)),
+      missing,
+    )
+  }
+}
