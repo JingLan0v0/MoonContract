@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.64 publication on 2026-12-19
+
+Copy ordered records and patch sparse migration fields while preserving diagnostics and detached previews.
+
+The release source `1e58ac5256c0ecf18459cb15f42fb460acc42f2b` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/50436619930).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.64.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.64) and registry SHA-256 `72fcae5a6e55ded52c096fcb3743c6b95703f6817b1431efef5f2095cd374277`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.63 publication on 2026-12-18
 
 MoonContract comparison and migration paths reuse cached counts and direct sorted access. Three independent local JS Release pairs observed lower time for full contract and enum comparison with identical reports; names64 was not claimed faster.

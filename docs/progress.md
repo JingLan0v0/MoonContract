@@ -1,3 +1,8 @@
+# MoonContract 0.1.64
+
+Published on 2026-12-19. Copy ordered records and patch sparse migration fields while preserving diagnostics and detached previews.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.63
 
 Published on 2026-12-18. MoonContract comparison and migration paths reuse cached counts and direct sorted access. Three independent local JS Release pairs observed lower time for full contract and enum comparison with identical reports; names64 was not claimed faster.
