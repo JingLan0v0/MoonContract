@@ -1,3 +1,8 @@
+# MoonContract 0.1.69
+
+Published on 2026-12-20. Reuse sorted source field names across wide open-to-closed rehearsal batches, keeping values and previews independent.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.68
 
 Published on 2026-12-20. Return ordered required-field violations directly for empty records and remove two wrapper allocations per private enumeration index.

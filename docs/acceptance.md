@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.69 publication on 2026-12-20
+
+Reuse sorted source field names across wide open-to-closed rehearsal batches, keeping values and previews independent.
+
+The release source `02b06e6b936104b56693db77266af4cc47e11d33` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/50613811613).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.69.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.69) and registry SHA-256 `4f5a542ecadbbb29143aa9195ed52b8d3b0aa6d06d53932bb0707f472fed509d`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.68 publication on 2026-12-20
 
 Return ordered required-field violations directly for empty records and remove two wrapper allocations per private enumeration index.
