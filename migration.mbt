@@ -753,10 +753,7 @@ fn apply_batch(
   let has_drops = !drops.is_empty()
   let rewrite_count = rewrite_fields.length()
   let has_numbers = !numbers.is_empty()
-  let cache_open_names = include_values &&
-    source.open &&
-    target.open &&
-    records.length() >= 8
+  let cache_open_names = include_values && source.open && records.length() >= 8
   let mut name_cache : BatchNameCache? = None
   let has_remaps = !remaps.is_empty()
   let mut passed = 0

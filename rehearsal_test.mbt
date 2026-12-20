@@ -438,6 +438,98 @@ test "open wide batch reuses sorted names without caching values" {
 }
 
 ///|
+test "open wide batch to closed target reuses sorted names without caching values" {
+  let source = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"open\":true,\"fields\":{\"id\":{\"type\":\"int\"}}}",
+    ),
+  )
+  let mut target_text = "{\"open\":false,\"fields\":{\"new_id\":{\"type\":\"int\"}"
+  for i in 0..<40 {
+    target_text = target_text + ",\"m" + i.to_string() + "\":{\"type\":\"int\"}"
+  }
+  target_text = target_text + "}}"
+  let target = @contract.parse_contract(@contract.parse_json(target_text))
+  let plan = @contract.prepare_rehearsal(
+    source,
+    target,
+    @contract.parse_json("{\"rename\":{\"id\":\"new_id\"}}"),
+  )
+  let records : Array[Json] = []
+  for r in 0..<8 {
+    let fields : Map[String, Json] = Map([], capacity=41)
+    fields["id"] = Json::number(r.to_double())
+    for i in 0..<40 {
+      fields["m" + i.to_string()] = Json::number((r * 100 + i).to_double())
+    }
+    records.push(Json::object(fields))
+  }
+  let (report, passed) = plan.run(records)
+  assert_true(passed)
+  guard report is Object(summary) && summary["records"] is Array(rows) else {
+    fail("expected open to closed report records")
+  }
+  assert_eq(rows.length(), 8)
+  for r in 0..<8 {
+    guard rows[r] is Object(entry) && entry["details"] is Object(details) else {
+      fail("expected open to closed details object")
+    }
+    let (single, single_passed) = plan.run([records[r]])
+    assert_true(single_passed)
+    guard single is Object(single_summary) &&
+      single_summary["records"] is Array(single_rows) &&
+      single_rows[0] is Object(single_entry) &&
+      single_entry["details"] is Object(single_details) else {
+      fail("expected single open to closed details object")
+    }
+    assert_eq(
+      Json::object(details).stringify(),
+      Json::object(single_details).stringify(),
+    )
+    assert_eq(details["new_id"], Json::number(r.to_double()))
+    assert_eq(details["m39"], Json::number((r * 100 + 39).to_double()))
+  }
+  guard records[0] is Object(first_fields) else {
+    fail("expected first record fields")
+  }
+  first_fields["m0"] = Json::number(999.0)
+  let (mutated, mutated_passed) = plan.run(records)
+  assert_true(mutated_passed)
+  guard mutated is Object(mutated_summary) &&
+    mutated_summary["records"] is Array(mutated_rows) &&
+    mutated_rows[0] is Object(mutated_entry) &&
+    mutated_entry["details"] is Object(mutated_details) else {
+    fail("expected mutated open to closed details object")
+  }
+  assert_eq(mutated_details["m0"], Json::number(999.0))
+  guard records[1] is Object(second_fields) else {
+    fail("expected second record fields")
+  }
+  second_fields.remove("m0")
+  second_fields["m0"] = Json::number(100.0)
+  let (reordered, reordered_passed) = plan.run(records)
+  assert_true(reordered_passed)
+  guard reordered is Object(reordered_summary) &&
+    reordered_summary["records"] is Array(reordered_rows) &&
+    reordered_rows[1] is Object(reordered_entry) &&
+    reordered_entry["details"] is Object(reordered_details) else {
+    fail("expected reordered open to closed details object")
+  }
+  let (single, single_passed) = plan.run([records[1]])
+  assert_true(single_passed)
+  guard single is Object(single_summary) &&
+    single_summary["records"] is Array(single_rows) &&
+    single_rows[0] is Object(single_entry) &&
+    single_entry["details"] is Object(single_details) else {
+    fail("expected single reordered details object")
+  }
+  assert_eq(
+    Json::object(reordered_details).stringify(),
+    Json::object(single_details).stringify(),
+  )
+}
+
+///|
 test "changed key order or key set falls back permanently and stays correct" {
   let mut text = "{\"mode\":\"rehearse\",\"source\":{\"open\":true,\"fields\":{\"id\":{\"type\":\"int\"}}},\"target\":{\"open\":true,\"fields\":{\"new_id\":{\"type\":\"int\",\"required\":true}}},\"migration\":{\"rename\":{\"id\":\"new_id\"}},\"records\":["
   for r in 0..<8 {
