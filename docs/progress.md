@@ -1,3 +1,8 @@
+# MoonContract 0.1.71
+
+Published on 2026-12-22. Restore the original first-key dispatch for shuffled records and guard the single-pass ordered fast path locally, addressing the shuffled-record performance regression in 0.1.70.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.70
 
 Published on 2026-12-22. Streamline ordered record validation with compatible fallback behavior.

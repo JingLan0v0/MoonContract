@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.71 publication on 2026-12-22
+
+Restore the original first-key dispatch for shuffled records and guard the single-pass ordered fast path locally, addressing the shuffled-record performance regression in 0.1.70.
+
+The release source `d0531c52c1339fc95cf39867f97f85da1da7e1d6` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/50996078686).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.71.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.71) and registry SHA-256 `cedc7a588c9d0334fa20d247b997a5bb14cfdc62139caeb2a0948a3a61e942fe`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.70 publication on 2026-12-22
 
 Streamline ordered record validation with compatible fallback behavior.
