@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.70 publication on 2026-12-22
+
+Streamline ordered record validation with compatible fallback behavior.
+
+The release source `e082bb2cf90eef67b72148286a20eef65ca7a98b` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/50988920696).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.70.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.70) and registry SHA-256 `44c0f21b42fda8443d82db0bffe36f0c0b776d2f91f1c88fac0ac1eaf576cd84`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.69 publication on 2026-12-20
 
 Reuse sorted source field names across wide open-to-closed rehearsal batches, keeping values and previews independent.

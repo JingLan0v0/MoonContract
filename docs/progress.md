@@ -1,3 +1,8 @@
+# MoonContract 0.1.70
+
+Published on 2026-12-22. Streamline ordered record validation with compatible fallback behavior.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.69
 
 Published on 2026-12-20. Reuse sorted source field names across wide open-to-closed rehearsal batches, keeping values and previews independent.
