@@ -405,10 +405,68 @@ fn validate_record_fields(
 }
 
 ///|
+fn validate_ordered_record_fast(
+  contract : Contract,
+  values : Map[String, Json],
+) -> Array[Violation] {
+  let mut ordered_ok = true
+  let violations : Array[Violation] = []
+  let mut extras : Array[String]? = None
+  let mut index = 0
+  values.each((key, value) => {
+    if ordered_ok &&
+      index < contract.ordered.length() &&
+      key == contract.ordered.unsafe_get(index).0 {
+      let (name, field) = contract.ordered.unsafe_get(index)
+      if !accepts_value(field, value) {
+        violations.push({ field: name, reason: "value_outside_domain", })
+      }
+      index += 1
+    } else {
+      ordered_ok = false
+      match contract.fields.get(key) {
+        Some(field) =>
+          if !accepts_value(field, value) {
+            violations.push({ field: key, reason: "value_outside_domain", })
+          }
+        None =>
+          match extras {
+            Some(names) => names.push(key)
+            None => extras = Some([key])
+          }
+      }
+    }
+  })
+  if ordered_ok {
+    return violations
+  }
+  if !violations.is_empty() {
+    violations.sort_by_key(violation => violation.field)
+  }
+  match extras {
+    Some(names) => {
+      if !names.is_empty() {
+        names.sort()
+      }
+      for name in names {
+        violations.push({ field: name, reason: "unknown_field", })
+      }
+    }
+    None => ()
+  }
+  violations
+}
+
+///|
 fn validate_ordered_record(
   contract : Contract,
   values : Map[String, Json],
 ) -> Array[Violation] {
+  if !contract.open &&
+    contract.required_fields.is_empty() &&
+    values.length() == contract.ordered.length() {
+    return validate_ordered_record_fast(contract, values)
+  }
   let violations : Array[Violation] = []
   let mut known = 0
   let entries = values.iter()
@@ -514,9 +572,12 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   }
   if count >= 4 &&
     count <= declared &&
-    (count >= 16 || ordered.unsafe_get(0).0.length() >= 8) &&
-    values.keys().next() == Some(ordered.unsafe_get(0).0) {
-    return validate_ordered_record(contract, values)
+    (count >= 16 || ordered.unsafe_get(0).0.length() >= 8) {
+    let keys = values.keys()
+    if keys.next() == Some(ordered.unsafe_get(0).0) &&
+      keys.next() == Some(ordered.unsafe_get(1).0) {
+      return validate_ordered_record(contract, values)
+    }
   }
   let violations : Array[Violation] = []
   let mut known = 0

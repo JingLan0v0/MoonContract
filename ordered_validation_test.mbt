@@ -197,3 +197,52 @@ test "compact ordered records keep sorted faults after key mismatches" {
     ])
   }
 }
+
+///|
+test "complete optional closed rows validate ordered and mismatched key orders" {
+  let fields : Map[String, Json] = Map([])
+  let names = Array::makei(64, i => "f" + (i + 100).to_string())
+  for name in names {
+    fields[name] = Json::object(Map([("type", Json::string("int"))]))
+  }
+  let schema = @contract.parse_contract(
+    Json::object(
+      Map([("open", Json::boolean(false)), ("fields", Json::object(fields))]),
+    ),
+  )
+  let ordered : Map[String, Json] = Map([])
+  for name in names {
+    ordered[name] = Json::number(1.0)
+  }
+  ordered["f105"] = Json::null()
+  ordered["f110"] = Json::string("bad")
+  let ordered_row = Json::object(ordered)
+  assert_eq(
+    @contract.validate(schema, ordered_row).map(v => (v.field, v.reason)),
+    [("f105", "value_outside_domain"), ("f110", "value_outside_domain")],
+  )
+  assert_eq(ordered.length(), 64)
+  let values : Map[String, Json] = Map([])
+  values["f100"] = Json::number(1.0)
+  values["f101"] = Json::number(1.0)
+  for j in 0..<62 {
+    values[names[63 - j]] = Json::number(1.0)
+  }
+  values.remove("f163")
+  values[names[2]] = Json::null()
+  values[names[30]] = Json::string("bad")
+  values["zzz"] = Json::boolean(true)
+  let row = Json::object(values)
+  assert_eq(values.length(), 64)
+  assert_eq(@contract.validate(schema, row).map(v => (v.field, v.reason)), [
+    ("f102", "value_outside_domain"),
+    ("f130", "value_outside_domain"),
+    ("zzz", "unknown_field"),
+  ])
+  values[names[2]] = Json::number(2.0)
+  assert_eq(@contract.validate(schema, row).map(v => (v.field, v.reason)), [
+    ("f130", "value_outside_domain"),
+    ("zzz", "unknown_field"),
+  ])
+  assert_eq(values.length(), 64)
+}
