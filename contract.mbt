@@ -465,7 +465,11 @@ fn validate_ordered_record(
   if !contract.open &&
     contract.required_fields.is_empty() &&
     values.length() == contract.ordered.length() {
-    return validate_ordered_record_fast(contract, values)
+    let keys = values.keys()
+    if keys.next() == Some(contract.ordered.unsafe_get(0).0) &&
+      keys.next() == Some(contract.ordered.unsafe_get(1).0) {
+      return validate_ordered_record_fast(contract, values)
+    }
   }
   let violations : Array[Violation] = []
   let mut known = 0
@@ -572,12 +576,9 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   }
   if count >= 4 &&
     count <= declared &&
-    (count >= 16 || ordered.unsafe_get(0).0.length() >= 8) {
-    let keys = values.keys()
-    if keys.next() == Some(ordered.unsafe_get(0).0) &&
-      keys.next() == Some(ordered.unsafe_get(1).0) {
-      return validate_ordered_record(contract, values)
-    }
+    (count >= 16 || ordered.unsafe_get(0).0.length() >= 8) &&
+    values.keys().next() == Some(ordered.unsafe_get(0).0) {
+    return validate_ordered_record(contract, values)
   }
   let violations : Array[Violation] = []
   let mut known = 0
