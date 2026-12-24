@@ -155,6 +155,70 @@ test "complete closed records reuse names in the same report order" {
 }
 
 ///|
+test "complete closed migration copies flagged fields in source order" {
+  let names = Array::makei(16, i => {
+    if i < 10 {
+      "f0" + i.to_string()
+    } else {
+      "f" + i.to_string()
+    }
+  })
+  let fields : Map[String, Json] = Map([])
+  let field = Json::object(Map([("type", Json::string("string"))]))
+  for name in names {
+    fields[name] = field
+  }
+  let source = @contract.parse_contract(
+    Json::object(Map([("fields", Json::object(fields))])),
+  )
+  let target = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"open\":true,\"fields\":{\"g01\":{\"type\":\"string\"}}}",
+    ),
+  )
+  let plan = @contract.prepare_rehearsal(
+    source,
+    target,
+    @contract.parse_json("{\"rename\":{\"f01\":\"g01\"},\"drop\":[\"f02\"]}"),
+  )
+  let values : Map[String, Json] = Map([])
+  for i in 0..<names.length() {
+    let index = names.length() - 1 - i
+    let suffix = if index < 10 {
+      "0" + index.to_string()
+    } else {
+      index.to_string()
+    }
+    values[names[index]] = Json::string("v" + suffix)
+  }
+  let (result, ready) = plan.run([Json::object(values)])
+  assert_true(ready)
+  guard result is Object(report) &&
+    report["records"] is Array(found) &&
+    found[0] is Object(entry) &&
+    entry["details"] is Object(details) else {
+    fail("expected one complete migrated preview")
+  }
+  let expected : Array[String] = []
+  for name in names {
+    if name == "f01" {
+      expected.push("g01")
+    } else if name != "f02" {
+      expected.push(name)
+    }
+  }
+  assert_eq(details.keys().to_array(), expected)
+  for i, name in names {
+    let suffix = if i < 10 { "0" + i.to_string() } else { i.to_string() }
+    if name == "f01" {
+      assert_eq(details["g01"], Json::string("v" + suffix))
+    } else if name != "f02" {
+      assert_eq(details[name], Json::string("v" + suffix))
+    }
+  }
+}
+
+///|
 test "closed-source projection preserves open-target failures" {
   let source =
     #|{"fields":{"a":{"type":"int"},"b":{"type":"int"},"ms":{"type":"int"},"keep":{"type":"bool"},"padding":{"type":"bool"}}}

@@ -756,6 +756,16 @@ fn apply_batch(
   let cache_open_names = include_values && source.open && records.length() >= 8
   let mut name_cache : BatchNameCache? = None
   let has_remaps = !remaps.is_empty()
+  let ordered_rewrite = match complete_source_names {
+    Some(names) => {
+      let flags = FixedArray::make(names.length(), false)
+      for index, name in names {
+        flags[index] = rewrite_fields.contains(name)
+      }
+      flags
+    }
+    None => FixedArray::make(0, false)
+  }
   let mut passed = 0
   let affected_half = affected_names.length() / 2
   let entries = records.mapi((i, record) => {
@@ -908,8 +918,15 @@ fn apply_batch(
           }
         } else {
           let skip_unrelated = rewrite_count < original_names.length() >> 1
-          for name in original_names {
-            if skip_unrelated && !rewrite_fields.contains(name) {
+          let ordered_flags = complete_order is Some(_) &&
+            original_names.length() == source.ordered.length()
+          for index, name in original_names {
+            let rewrite = if ordered_flags {
+              ordered_rewrite.unsafe_get(index)
+            } else {
+              rewrite_fields.contains(name)
+            }
+            if skip_unrelated && !rewrite {
               changed[name] = original[name]
               continue
             }
