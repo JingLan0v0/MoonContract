@@ -1,3 +1,8 @@
+# MoonContract 0.1.72
+
+Published on 2026-12-24. Precompute rewrite membership for full closed records in batch rehearsals.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.71
 
 Published on 2026-12-22. Restore the original first-key dispatch for shuffled records and guard the single-pass ordered fast path locally, addressing the shuffled-record performance regression in 0.1.70.

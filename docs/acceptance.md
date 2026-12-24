@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.72 publication on 2026-12-24
+
+Precompute rewrite membership for full closed records in batch rehearsals.
+
+The release source `913825b1cfee5dd7464fc3a83f6a2939dfe357d5` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/51560690799).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.72.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.72) and registry SHA-256 `68c5af58e70fece8f776a6c1a5ed1b13820cb1614195941054fef1b90171e831`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.71 publication on 2026-12-22
 
 Restore the original first-key dispatch for shuffled records and guard the single-pass ordered fast path locally, addressing the shuffled-record performance regression in 0.1.70.
