@@ -51,7 +51,7 @@ fn difference(source_field : Field, target_field : Field) -> Json? {
       if physical_equal(values, allowed) {
         return None
       }
-      if values.length() * 4 <= allowed.length() {
+      if values.length() * 5 <= allowed.length() {
         for value in values {
           if !new.contains(value) {
             return Some(Json::string(value))

@@ -483,3 +483,33 @@ test "type-only declarations retain domain defaults and error precedence" {
     assert_eq(message, "x: unknown field type")
   }
 }
+
+///|
+test "execute rejects non-whitelisted field type spellings before decoding" {
+  let request = @contract.parse_json(
+    "{\"mode\":\"compare\",\"source\":{\"fields\":{\"x\":" +
+    "{\"type\":\"bad\",\"required\":true}" +
+    "}},\"target\":{\"fields\":{\"x\":{\"type\":\"bool\",\"required\":true}}}}",
+  )
+  let message = try {
+    let _ = @contract.execute(request)
+    ""
+  } catch {
+    @contract.ContractError(message) => message
+  }
+  assert_eq(message, "x: unknown field type")
+  for kind in ["text", "number", "boolean", "string ", " int"] {
+    let bad = @contract.parse_json(
+      "{\"mode\":\"compare\",\"source\":{\"fields\":{\"x\":{\"type\":\"" +
+      kind +
+      "\",\"required\":true}}},\"target\":{\"fields\":{\"x\":{\"type\":\"bool\",\"required\":true}}}}",
+    )
+    let message = try {
+      let _ = @contract.execute(bad)
+      ""
+    } catch {
+      @contract.ContractError(message) => message
+    }
+    assert_eq(message, "x: unknown field type")
+  }
+}
