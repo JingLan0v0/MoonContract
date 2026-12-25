@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.73 publication on 2026-12-25
+
+Tune sorted enum comparison for medium-sized subsets and add regression coverage for invalid field types.
+
+The release source `066b282a0a1f9a11a0f05803715ee2fbed8336d5` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/51795867277).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.73.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.73) and registry SHA-256 `55bc5bcbd60304204f78b06ace1d229310f3c70789e34ca7a3f348edb0832a69`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.72 publication on 2026-12-24
 
 Precompute rewrite membership for full closed records in batch rehearsals.

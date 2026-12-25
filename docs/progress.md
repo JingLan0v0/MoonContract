@@ -1,3 +1,8 @@
+# MoonContract 0.1.73
+
+Published on 2026-12-25. Tune sorted enum comparison for medium-sized subsets and add regression coverage for invalid field types.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.72
 
 Published on 2026-12-24. Precompute rewrite membership for full closed records in batch rehearsals.
