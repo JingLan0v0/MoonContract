@@ -83,10 +83,13 @@ fn required_record(source : Contract) -> Map[String, Json] {
   if source.witness_template is Some(record) {
     return record
   }
-  let record : Map[String, Json] = Map(
-    [],
-    capacity=source.required_fields.length() + 1,
-  )
+  let required_count = source.required_fields.length()
+  let capacity = if !source.open && source.fields.length() == required_count {
+    required_count.max(1)
+  } else {
+    required_count + 1
+  }
+  let record : Map[String, Json] = Map([], capacity~)
   for (name, field) in source.required_fields {
     record[name] = sample(field.domain)
   }

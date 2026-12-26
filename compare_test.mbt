@@ -173,3 +173,44 @@ test "using one source with multiple targets keeps each witness independent" {
   )
   assert_true(@contract.compare(source, source).is_empty())
 }
+
+///|
+test "required witness template at capacity boundary keeps findings independent" {
+  let mut source_fields = ""
+  let mut target_fields = ""
+  for i in 0..<13 {
+    let name = "f" + i.to_string()
+    if i > 0 {
+      source_fields = source_fields + ","
+      target_fields = target_fields + ","
+    }
+    source_fields = source_fields +
+      "\"" +
+      name +
+      "\":{\"type\":\"int\",\"required\":true,\"min\":0,\"max\":1000}"
+    target_fields = target_fields +
+      "\"" +
+      name +
+      "\":{\"type\":\"int\",\"required\":true,\"min\":0,\"max\":100}"
+  }
+  let source = @contract.parse_contract(
+    @contract.parse_json("{\"fields\":{" + source_fields + "}}"),
+  )
+  let target = @contract.parse_contract(
+    @contract.parse_json("{\"fields\":{" + target_fields + "}}"),
+  )
+  let findings = @contract.compare(source, target)
+  assert_eq(findings.length(), 13)
+  for finding in findings {
+    assert_true(@contract.validate(source, finding.witness).is_empty())
+    assert_false(@contract.validate(target, finding.witness).is_empty())
+  }
+  let first_before = findings[0].witness.stringify()
+  guard findings[1].witness is Object(second_fields) else {
+    fail("expected object witness")
+  }
+  second_fields["f0"] = Json::number(999.0)
+  assert_eq(findings[0].witness.stringify(), first_before)
+  assert_true(@contract.validate(source, findings[0].witness).is_empty())
+  assert_false(@contract.validate(target, findings[0].witness).is_empty())
+}
