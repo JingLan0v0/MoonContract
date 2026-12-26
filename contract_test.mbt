@@ -569,3 +569,42 @@ test "empty record diagnostics stay isolated across validation calls" {
   second[0] = { field: "changed", reason: "other", }
   assert_eq(@contract.validate(c, empty)[0].field, "k0")
 }
+
+///|
+test "descending enum checks its tail and rejects duplicates" {
+  let names = ["z", "y", "x", "w", "v", "u", "t", "a"]
+  for tail in ["a", "zz", "w"] {
+    names[7] = tail
+    let declaration = Json::object(
+      Map([
+        ("type", Json::string("string")),
+        ("allowed", Json::array(names.map(s => Json::string(s)))),
+      ]),
+    )
+    let schema = Json::object(
+      Map([("fields", Json::object(Map([("k", declaration)])))]),
+    )
+    let result = Some(@contract.parse_contract(schema)) catch {
+      @contract.ContractError(message) => {
+        assert_eq(
+          message, "k: allowed strings must be unique and at most 128 UTF-16 units",
+        )
+        None
+      }
+    }
+    if tail == "w" {
+      assert_true(result is None)
+    } else {
+      guard result is Some(contract) else { fail("valid enum") }
+      for s in names {
+        assert_eq(
+          @contract.validate(
+            contract,
+            Json::object(Map([("k", Json::string(s))])),
+          ).length(),
+          0,
+        )
+      }
+    }
+  }
+}

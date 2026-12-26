@@ -174,6 +174,15 @@ fn enum_values(value : Json?) -> EnumValues? raise ContractError {
       raise ContractError(invalid)
     }
   } else {
+    if sorted.length() >= 8 && sorted[0] > sorted[1] {
+      let mut index = 2
+      while index < sorted.length() && sorted[index - 1] > sorted[index] {
+        index += 1
+      }
+      if index == sorted.length() {
+        return Some(EnumValues::from_sorted(sorted.rev()))
+      }
+    }
     sorted.sort()
     for i in 1..<sorted.length() {
       if sorted.unsafe_get(i - 1) == sorted.unsafe_get(i) {
