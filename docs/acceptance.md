@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.77 publication on 2026-12-26
+
+Reverse strictly descending enum declarations after validating the full sequence.
+
+The release source `23ca2d33557682e06d3bcc9b7b8abbbc8fa4a101` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/51957144970).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.77.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.77) and registry SHA-256 `04ae500143c331c3ebcc5d84ca96f80dd6683c9ad1aa43b96be615b012fde264`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.76 publication on 2026-12-26
 
 Short-circuit reflexive comparisons, validate ordered required fields in one pass and reuse missing-field diagnostics with independent result arrays.

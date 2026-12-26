@@ -1,3 +1,8 @@
+# MoonContract 0.1.77
+
+Published on 2026-12-26. Reverse strictly descending enum declarations after validating the full sequence.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.76
 
 Published on 2026-12-26. Short-circuit reflexive comparisons, validate ordered required fields in one pass and reuse missing-field diagnostics with independent result arrays.
