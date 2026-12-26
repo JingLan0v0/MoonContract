@@ -388,13 +388,13 @@ fn validate_record_fields(
     }
   }
   if contract.open {
-    for name, value in values {
+    values.each((name, value) => {
       match contract.fields.get(name) {
         Some(field) if !accepts_value(field, value) =>
           violations.push({ field: name, reason: "value_outside_domain", })
         _ => ()
       }
-    }
+    })
     violations.sort_by_key(violation => violation.field)
     return violations
   }

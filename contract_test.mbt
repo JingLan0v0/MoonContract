@@ -623,3 +623,26 @@ test "closed records report known violations before sorted extra fields" {
     "required", "value_outside_domain", "unknown_field", "unknown_field", "unknown_field",
   ])
 }
+
+///|
+test "sparse open records interleave missing and invalid fields in name order" {
+  let fields : Map[String, Json] = Map([])
+  for i in 0..<40 {
+    fields["k" + (100 + i).to_string()] = Json::object(
+      Map([("type", Json::string("bool")), ("required", Json::boolean(i == 10))]),
+    )
+  }
+  let contract = @contract.parse_contract(
+    Json::object(
+      Map([("fields", Json::object(fields)), ("open", Json::boolean(true))]),
+    ),
+  )
+  let record = @contract.parse_json(
+    "{\"k130\":2,\"other\":null,\"k105\":0,\"k103\":false}",
+  )
+  let errors = @contract.validate(contract, record)
+  assert_eq(errors.map(v => v.field), ["k105", "k110", "k130"])
+  assert_eq(errors.map(v => v.reason), [
+    "value_outside_domain", "required", "value_outside_domain",
+  ])
+}
