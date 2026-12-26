@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.74 publication on 2026-12-26
+
+Avoid excess witness template capacity for closed contracts with only required fields.
+
+The release source `d4bd1b0c8e6947077b1ec00318c9af0fabbaca46` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/51903796980).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.74.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.74) and registry SHA-256 `996e44d689ba27378be0a4207e6b2998d257c8d16bed5067692fa21e95765e17`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.73 publication on 2026-12-25
 
 Tune sorted enum comparison for medium-sized subsets and add regression coverage for invalid field types.

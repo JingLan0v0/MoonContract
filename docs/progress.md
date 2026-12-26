@@ -1,3 +1,8 @@
+# MoonContract 0.1.74
+
+Published on 2026-12-26. Avoid excess witness template capacity for closed contracts with only required fields.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.73
 
 Published on 2026-12-25. Tune sorted enum comparison for medium-sized subsets and add regression coverage for invalid field types.
