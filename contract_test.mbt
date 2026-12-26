@@ -646,3 +646,31 @@ test "sparse open records interleave missing and invalid fields in name order" {
     "value_outside_domain", "required", "value_outside_domain",
   ])
 }
+
+///|
+test "descending field declarations preserve first error and diagnostic order" {
+  for n in [7, 8, 9, 63, 64] {
+    let fields : Map[String, Json] = Map([])
+    let valid = @contract.parse_json("{\"type\":\"bool\",\"required\":true}")
+    let invalid = @contract.parse_json("{\"type\":\"bad\"}")
+    for i in 0..<n {
+      fields[(100 + n - 1 - i).to_string()] = valid
+    }
+    let schema = Json::object(Map([("fields", Json::object(fields))]))
+    let contract = @contract.parse_contract(schema)
+    let missing = @contract.validate(contract, Json::object(Map([])))
+    assert_eq(
+      missing.map(v => v.field),
+      Array::makei(n, i => (100 + i).to_string()),
+    )
+    fields["103"] = invalid
+    fields["101"] = invalid
+    let error = try {
+      @contract.parse_contract(schema) |> ignore
+      ""
+    } catch {
+      @contract.ContractError(s) => s
+    }
+    assert_eq(error, "101: unknown field type")
+  }
+}

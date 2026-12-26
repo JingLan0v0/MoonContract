@@ -297,7 +297,24 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
     declarations_by_name.push((name, declaration))
   })
   if !ordered_names {
-    declarations_by_name.sort_by_key(entry => entry.0)
+    let count = declarations_by_name.length()
+    let mut descending = count >= 8 &&
+      declarations_by_name[count - 2].0 > declarations_by_name[count - 1].0
+    let mut i = 1
+    while descending && i < count - 1 {
+      descending = declarations_by_name[i - 1].0 > declarations_by_name[i].0
+      i += 1
+    }
+    if descending {
+      for left in 0..<(count / 2) {
+        let right = count - left - 1
+        let saved = declarations_by_name[left]
+        declarations_by_name[left] = declarations_by_name[right]
+        declarations_by_name[right] = saved
+      }
+    } else {
+      declarations_by_name.sort_by_key(entry => entry.0)
+    }
   }
   let ordered : Array[(String, Field)] = Array(
     capacity=declarations_by_name.length(),
