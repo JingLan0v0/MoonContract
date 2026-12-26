@@ -214,3 +214,50 @@ test "required witness template at capacity boundary keeps findings independent"
   assert_true(@contract.validate(source, findings[0].witness).is_empty())
   assert_false(@contract.validate(target, findings[0].witness).is_empty())
 }
+
+///|
+test "aligned enum prefixes keep the first missing value across insertions" {
+  let source = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"mode\":{\"type\":\"string\",\"required\":true,\"allowed\":[\"a\",\"b\",\"d\"]}}}",
+    ),
+  )
+  let same_prefix = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"mode\":{\"type\":\"string\",\"required\":true,\"allowed\":[\"a\",\"b\",\"c\",\"d\"]}}}",
+    ),
+  )
+  let missing_between = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"mode\":{\"type\":\"string\",\"required\":true,\"allowed\":[\"a\",\"c\",\"d\"]}}}",
+    ),
+  )
+  assert_true(@contract.compare(source, same_prefix).is_empty())
+  let findings = @contract.compare(source, missing_between)
+  assert_eq(findings.length(), 1)
+  assert_eq(findings[0].field, "mode")
+  assert_eq(findings[0].witness, @contract.parse_json("{\"mode\":\"b\"}"))
+  assert_true(@contract.validate(source, findings[0].witness).is_empty())
+  assert_false(
+    @contract.validate(missing_between, findings[0].witness).is_empty(),
+  )
+  let tail = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"mode\":{\"type\":\"string\",\"required\":true,\"allowed\":[\"a\",\"b\",\"c\"]}}}",
+    ),
+  )
+  let extra_tail = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"mode\":{\"type\":\"string\",\"required\":true,\"allowed\":[\"a\",\"b\",\"c\",\"d\"]}}}",
+    ),
+  )
+  assert_eq(@contract.compare(tail, extra_tail).length(), 0)
+  let longer = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"mode\":{\"type\":\"string\",\"required\":true,\"allowed\":[\"a\",\"b\",\"c\",\"e\"]}}}",
+    ),
+  )
+  let extended = @contract.compare(longer, extra_tail)
+  assert_eq(extended.length(), 1)
+  assert_eq(extended[0].witness, @contract.parse_json("{\"mode\":\"e\"}"))
+}

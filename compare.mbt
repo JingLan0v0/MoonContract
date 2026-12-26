@@ -60,14 +60,23 @@ fn difference(source_field : Field, target_field : Field) -> Json? {
         return None
       }
       let mut j = 0
+      let allowed_length = allowed.length()
       for value in values {
-        while j < allowed.length() && allowed[j] != value {
-          if allowed[j] > value {
+        if j < allowed_length && allowed.unsafe_get(j) == value {
+          j += 1
+          continue
+        }
+        while j < allowed_length {
+          let candidate = allowed.unsafe_get(j)
+          if candidate > value {
             return Some(Json::string(value))
+          }
+          if candidate == value {
+            break
           }
           j += 1
         }
-        if j == allowed.length() {
+        if j == allowed_length {
           return Some(Json::string(value))
         }
         j += 1
