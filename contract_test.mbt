@@ -608,3 +608,18 @@ test "descending enum checks its tail and rejects duplicates" {
     }
   }
 }
+
+///|
+test "closed records report known violations before sorted extra fields" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"k\":{\"type\":\"bool\"},\"e\":{\"type\":\"bool\",\"required\":true}}}",
+    ),
+  )
+  let record = @contract.parse_json("{\"z\":0,\"k\":1,\"x\":2,\"a\":3}")
+  let violations = @contract.validate(schema, record)
+  assert_eq(violations.map(v => v.field), ["e", "k", "a", "x", "z"])
+  assert_eq(violations.map(v => v.reason), [
+    "required", "value_outside_domain", "unknown_field", "unknown_field", "unknown_field",
+  ])
+}

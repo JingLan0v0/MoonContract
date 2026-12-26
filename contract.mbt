@@ -399,14 +399,14 @@ fn validate_record_fields(
     return violations
   }
   let extra : Array[String] = []
-  for name, value in values {
+  values.each((name, value) => {
     match contract.fields.get(name) {
       Some(field) if !accepts_value(field, value) =>
         violations.push({ field: name, reason: "value_outside_domain", })
       None => extra.push(name)
       _ => ()
     }
-  }
+  })
   violations.sort_by_key(violation => violation.field)
   extra.sort()
   for name in extra {
