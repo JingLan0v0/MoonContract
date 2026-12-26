@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.78 publication on 2026-12-26
+
+Visit closed record fields directly while preserving the order of diagnostics.
+
+The release source `a5cee832457d310b92050a67789308d544c570ec` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/51962133432).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.78.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.78) and registry SHA-256 `e9df3b32cbedd46f425b4b31f78b8a93660a6f8a97e4c2959f0ea2f6917f78e0`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.77 publication on 2026-12-26
 
 Reverse strictly descending enum declarations after validating the full sequence.

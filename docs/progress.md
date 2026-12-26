@@ -1,3 +1,8 @@
+# MoonContract 0.1.78
+
+Published on 2026-12-26. Visit closed record fields directly while preserving the order of diagnostics.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.77
 
 Published on 2026-12-26. Reverse strictly descending enum declarations after validating the full sequence.
