@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.80 publication on 2026-12-26
+
+Normalize descending field declarations in linear time while retaining diagnostic order.
+
+The release source `07f8d0ea82ca24bbe4d6231287785064ce30390d` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/51967395402).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.80.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.80) and registry SHA-256 `86330996a59b09f9f9c6b24d46b1b92db1d05eabf71561020a9e70044f412e60`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.79 publication on 2026-12-26
 
 Visit sparse open records directly while preserving sorted validation diagnostics.

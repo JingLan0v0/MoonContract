@@ -1,3 +1,8 @@
+# MoonContract 0.1.80
+
+Published on 2026-12-26. Normalize descending field declarations in linear time while retaining diagnostic order.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.79
 
 Published on 2026-12-26. Visit sparse open records directly while preserving sorted validation diagnostics.
