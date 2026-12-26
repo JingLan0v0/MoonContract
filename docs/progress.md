@@ -1,3 +1,8 @@
+# MoonContract 0.1.79
+
+Published on 2026-12-26. Visit sparse open records directly while preserving sorted validation diagnostics.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.78
 
 Published on 2026-12-26. Visit closed record fields directly while preserving the order of diagnostics.

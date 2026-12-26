@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.79 publication on 2026-12-26
+
+Visit sparse open records directly while preserving sorted validation diagnostics.
+
+The release source `ba20e71f8f543d7ed891e32a5586dbfa85bd8fea` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/51965110823).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.79.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.79) and registry SHA-256 `9fca47b388f384a65f283569a3e95efa6beabec52f5b4388d18097f920e58454`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.78 publication on 2026-12-26
 
 Visit closed record fields directly while preserving the order of diagnostics.
