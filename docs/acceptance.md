@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.75 publication on 2026-12-26
+
+Skip redundant comparisons for matching prefixes of sorted text enumerations.
+
+The release source `9644f0ea15e98dd22e6c11bf74eb06b19bea8424` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/51932946517).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.75.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.75) and registry SHA-256 `47d9bc0ef0b3193c46b1ea9e74d297d779d0f7394fe723de7c5a5c4ec508df2c`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.74 publication on 2026-12-26
 
 Avoid excess witness template capacity for closed contracts with only required fields.

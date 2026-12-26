@@ -1,3 +1,8 @@
+# MoonContract 0.1.75
+
+Published on 2026-12-26. Skip redundant comparisons for matching prefixes of sorted text enumerations.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.74
 
 Published on 2026-12-26. Avoid excess witness template capacity for closed contracts with only required fields.
