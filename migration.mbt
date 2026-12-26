@@ -344,6 +344,7 @@ fn unchanged_target_contract(source : Contract, target : Contract) -> Contract? 
     ordered,
     required_fields: ordered.filter(entry => entry.1.required),
     witness_template: None,
+    missing_fields: None,
     open: true,
   })
 }
@@ -392,6 +393,7 @@ fn migrated_target_contract(
     ordered,
     required_fields: ordered.filter(entry => entry.1.required),
     witness_template: None,
+    missing_fields: None,
     open: true,
   })
 }

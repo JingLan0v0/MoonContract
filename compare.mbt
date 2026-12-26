@@ -119,6 +119,9 @@ fn witness(source : Contract, extra : (String, Json)?) -> Json {
 /// Check inclusion: every record admitted by source must be admitted by target.
 /// Each finding carries a record admitted by source and rejected by target.
 pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
+  if physical_equal(source, target) {
+    return []
+  }
   let findings : Array[Finding] = []
   let retired : Array[(String, Field)] = []
   let source_count = source.ordered.length()

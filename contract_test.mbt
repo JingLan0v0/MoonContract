@@ -513,3 +513,59 @@ test "execute rejects non-whitelisted field type spellings before decoding" {
     assert_eq(message, "x: unknown field type")
   }
 }
+
+///|
+test "reflexive comparisons return independent findings" {
+  let c = @contract.parse_contract(
+    @contract.parse_json(
+      "{\"fields\":{\"x\":{\"type\":\"bool\"}},\"open\":true}",
+    ),
+  )
+  let findings = @contract.compare(c, c)
+  assert_true(findings.is_empty())
+  findings.push({ field: "x", reason: "test", witness: Json::null(), })
+  assert_true(@contract.compare(c, c).is_empty())
+}
+
+///|
+test "full required records still diagnose missing and unknown names" {
+  let schema : Map[String, Json] = Map([])
+  let fields : Map[String, Json] = Map([])
+  for i in 10..<42 {
+    let key = "k" + i.to_string()
+    schema[key] = @contract.parse_json("{\"type\":\"bool\",\"required\":true}")
+    fields[key] = Json::boolean(true)
+  }
+  let c = @contract.parse_contract(
+    Json::object(Map([("fields", Json::object(schema))])),
+  )
+  assert_true(@contract.validate(c, Json::object(fields)).is_empty())
+  fields.remove("k38")
+  fields["k19"] = Json::null()
+  fields["other"] = Json::null()
+  let issues = @contract.validate(c, Json::object(fields))
+  assert_eq(issues.map(v => v.field), ["k19", "k38", "other"])
+  assert_eq(issues.map(v => v.reason), [
+    "value_outside_domain", "required", "unknown_field",
+  ])
+}
+
+///|
+test "empty record diagnostics stay isolated across validation calls" {
+  let fields : Map[String, Json] = Map([])
+  for i in 0..<12 {
+    fields["k" + i.to_string()] = @contract.parse_json(
+      "{\"type\":\"bool\",\"required\":true}",
+    )
+  }
+  let c = @contract.parse_contract(
+    Json::object(Map([("fields", Json::object(fields))])),
+  )
+  let empty = Json::object(Map([]))
+  let first = @contract.validate(c, empty)
+  first.clear()
+  let second = @contract.validate(c, empty)
+  assert_eq(second.length(), 12)
+  second[0] = { field: "changed", reason: "other", }
+  assert_eq(@contract.validate(c, empty)[0].field, "k0")
+}

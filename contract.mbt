@@ -73,6 +73,7 @@ pub struct Contract {
   priv ordered : Array[(String, Field)]
   priv required_fields : Array[(String, Field)]
   priv mut witness_template : Map[String, Json]?
+  priv mut missing_fields : Array[Violation]?
   priv open : Bool
 }
 
@@ -309,6 +310,7 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
     ordered,
     required_fields,
     witness_template: None,
+    missing_fields: None,
     open: match obj.get("open") {
       None | Some(False) => false
       Some(True) => true
@@ -440,6 +442,9 @@ fn validate_ordered_record_fast(
   if ordered_ok {
     return violations
   }
+  if extras is Some(_) && !contract.required_fields.is_empty() {
+    return validate_record_fields(contract, values)
+  }
   if !violations.is_empty() {
     violations.sort_by_key(violation => violation.field)
   }
@@ -463,7 +468,10 @@ fn validate_ordered_record(
   values : Map[String, Json],
 ) -> Array[Violation] {
   if !contract.open &&
-    contract.required_fields.is_empty() &&
+    (
+      contract.required_fields.is_empty() ||
+      contract.required_fields.length() == values.length()
+    ) &&
     values.length() == contract.ordered.length() {
     let keys = values.keys()
     if keys.next() == Some(contract.ordered.unsafe_get(0).0) &&
@@ -562,10 +570,20 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
   let required = contract.required_fields.length()
   let count = values.length()
   if count == 0 {
-    return contract.required_fields.map(entry => {
+    if required == 0 {
+      return []
+    }
+    if contract.missing_fields is Some(missing) {
+      return missing.copy()
+    }
+    let missing : Array[Violation] = contract.required_fields.map(entry => {
       field: entry.0,
       reason: "required",
     })
+    if required >= 8 {
+      contract.missing_fields = Some(missing.copy())
+    }
+    return missing
   }
   if required >= 24 && count <= required / 24 {
     return validate_sparse_required(contract, values)
