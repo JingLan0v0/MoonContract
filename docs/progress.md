@@ -1,3 +1,8 @@
+# MoonContract 0.1.76
+
+Published on 2026-12-26. Short-circuit reflexive comparisons, validate ordered required fields in one pass and reuse missing-field diagnostics with independent result arrays.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.75
 
 Published on 2026-12-26. Skip redundant comparisons for matching prefixes of sorted text enumerations.

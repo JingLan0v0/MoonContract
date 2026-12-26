@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.76 publication on 2026-12-26
+
+Short-circuit reflexive comparisons, validate ordered required fields in one pass and reuse missing-field diagnostics with independent result arrays.
+
+The release source `0d774b80346693afefc9d39f232fbe8dd6c8b86a` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/51951797504).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.76.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.76) and registry SHA-256 `b311240b7a7362b88a22c86968178631bb19db4ef14b1ef84b2619bb0b38db44`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.75 publication on 2026-12-26
 
 Skip redundant comparisons for matching prefixes of sorted text enumerations.
