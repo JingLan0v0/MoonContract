@@ -1970,3 +1970,101 @@ test "scalar leaves detach across siblings and detect later container edits" {
   }
   assert_true(plan.run([row], diagnostics=true).1)
 }
+
+///|
+test "unchanged migrations keep repeated previews separate from input" {
+  let schema_text =
+    #|{"open":true,"fields":{"a":{"type":"int"}}}
+  let schema = @contract.parse_contract(@contract.parse_json(schema_text))
+  let migration =
+    #|{"scale":{"a":1}}
+  let plan = @contract.prepare_rehearsal(
+    schema,
+    schema,
+    @contract.parse_json(migration),
+  )
+  let original : Map[String, Json] = Map([], capacity=8)
+  for key in ["a", "b", "c", "d", "e", "f", "g", "h"] {
+    original[key] = Json::number(1.0)
+  }
+  let record = Json::object(original)
+  let (out, ready) = plan.run([record, record])
+  assert_true(ready)
+  guard out is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(r0) &&
+    rows[1] is Object(r1) &&
+    r0["details"] is Object(first) &&
+    r1["details"] is Object(second) else {
+    fail("missing previews")
+  }
+  first["b"] = Json::null()
+  assert_eq(original["b"], Json::number(1.0))
+  assert_eq(second["b"], Json::number(1.0))
+}
+
+///|
+test "small closed rewrites preserve numbers when conversion tables are empty" {
+  let source =
+    #|{"fields":{"a":{"type":"int","nullable":true},"b":{"type":"int","nullable":true}}}
+  let schema = @contract.parse_contract(@contract.parse_json(source))
+  let replace =
+    #|{"replace_null":{"a":2,"b":3}}
+  let scale =
+    #|{"scale":{"a":1,"b":1}}
+  let input =
+    #|{"a":1,"b":null}
+  for rules in [replace, scale] {
+    let plan = @contract.prepare_rehearsal(
+      schema,
+      schema,
+      @contract.parse_json(rules),
+    )
+    let (out, ready) = plan.run([@contract.parse_json(input)])
+    assert_true(ready)
+    guard out is Object(batch) &&
+      batch["records"] is Array(rows) &&
+      rows[0] is Object(row) &&
+      row["details"] is Object(details) else {
+      fail("missing preview")
+    }
+    assert_eq(details["a"], Json::number(1.0))
+    assert_eq(
+      details["b"],
+      if rules == replace {
+        Json::number(3.0)
+      } else {
+        Json::null()
+      },
+    )
+  }
+}
+
+///|
+test "complete transfers preserve source order and leave missing fields absent" {
+  let before =
+    #|{"fields":{"a":{"type":"int"},"b":{"type":"int"},"c":{"type":"int"}}}
+  let after =
+    #|{"fields":{"z":{"type":"int"},"b":{"type":"int"}}}
+  let rules =
+    #|{"rename":{"a":"z"},"drop":["c"]}
+  let input =
+    #|{"c":3,"b":2,"a":1}
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(@contract.parse_json(before)),
+    @contract.parse_contract(@contract.parse_json(after)),
+    @contract.parse_json(rules),
+  )
+  let records = Array::make(8, @contract.parse_json(input))
+  records.push(@contract.parse_json("{\"b\":2}"))
+  let (out, ready) = plan.run(records)
+  assert_true(ready)
+  guard out is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(first) &&
+    rows[8] is Object(last) else {
+    fail("missing previews")
+  }
+  assert_eq(first["details"].stringify(), "{\"z\":1,\"b\":2}")
+  assert_eq(last["details"].stringify(), "{\"b\":2}")
+}

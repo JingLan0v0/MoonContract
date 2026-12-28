@@ -1,16 +1,17 @@
 ///|
-let violation_members : Map[String, (Violation) -> Json] = Map([
-  ("field", item => Json::string(item.field)),
-  ("reason", item => Json::string(item.reason)),
-])
-
-///|
 fn violations_json(items : Array[Violation]) -> Json {
-  Json::array(
-    items.map(item => {
-      Json::object(violation_members.map((_, read) => read(item)))
-    }),
-  )
+  let result : Array[Json] = Array(capacity=items.length())
+  for item in items {
+    result.push(
+      Json::object(
+        Map([
+          ("field", Json::string(item.field)),
+          ("reason", Json::string(item.reason)),
+        ]),
+      ),
+    )
+  }
+  Json::array(result)
 }
 
 ///|

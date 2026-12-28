@@ -348,7 +348,22 @@ pub fn parse_contract(value : Json) -> Contract raise ContractError {
 ///|
 fn accepts(domain : Domain, value : Json) -> Bool {
   match domain {
-    Integer(low, high) => integer_value(value, low~, high~) is Some(_)
+    Integer(low, high) =>
+      if value is Number(n, repr~) &&
+        n >= low.to_double() &&
+        n <= high.to_double() {
+        let i = n.to_int()
+        if n == i.to_double() {
+          match repr {
+            Some(s) => s == i.to_string() || (i == 0 && s == "-0")
+            None => true
+          }
+        } else {
+          false
+        }
+      } else {
+        false
+      }
     Text(None) => value is String(_)
     Text(Some(allowed)) =>
       if value is String(s) {
@@ -366,10 +381,39 @@ fn accepts(domain : Domain, value : Json) -> Bool {
 
 ///|
 fn accepts_value(field : Field, value : Json) -> Bool {
-  if value is Null {
-    field.nullable
-  } else {
-    accepts(field.domain, value)
+  match field.domain {
+    Integer(low, high) =>
+      if value is Number(n, repr~) &&
+        n >= low.to_double() &&
+        n <= high.to_double() {
+        let i = n.to_int()
+        if n == i.to_double() {
+          match repr {
+            Some(s) => s == i.to_string() || (i == 0 && s == "-0")
+            None => true
+          }
+        } else {
+          false
+        }
+      } else if value is Null {
+        field.nullable
+      } else {
+        false
+      }
+    Text(None) => value is String(_) || (value is Null && field.nullable)
+    Text(Some(allowed)) =>
+      if value is String(s) {
+        if allowed.sorted.length() == 1 {
+          s == allowed.sorted[0]
+        } else {
+          allowed.contains(s)
+        }
+      } else if value is Null {
+        field.nullable
+      } else {
+        false
+      }
+    Flag => value is (True | False) || (value is Null && field.nullable)
   }
 }
 
@@ -405,14 +449,26 @@ fn validate_record_fields(
     }
   }
   if contract.open {
+    let fields = contract.fields
+    let ordered = contract.ordered
+    let mut position = 0
     values.each((name, value) => {
-      match contract.fields.get(name) {
-        Some(field) if !accepts_value(field, value) =>
+      if position < ordered.length() && ordered.unsafe_get(position).0 == name {
+        let field = ordered.unsafe_get(position).1
+        position += 1
+        if !accepts_value(field, value) {
           violations.push({ field: name, reason: "value_outside_domain", })
-        _ => ()
+        }
+      } else {
+        position = ordered.length()
+        if fields.get(name) is Some(field) && !accepts_value(field, value) {
+          violations.push({ field: name, reason: "value_outside_domain", })
+        }
       }
     })
-    violations.sort_by_key(violation => violation.field)
+    if violations.length() > 1 {
+      violations.sort_by_key(violation => violation.field)
+    }
     return violations
   }
   let extra : Array[String] = []
@@ -433,59 +489,164 @@ fn validate_record_fields(
 }
 
 ///|
+fn add_violation(
+  list : Array[Violation]?,
+  item : Violation,
+) -> Array[Violation] {
+  match list {
+    Some(found) => {
+      found.push(item)
+      found
+    }
+    None => [item]
+  }
+}
+
+///|
+fn add_violation_key(list : Array[String]?, key : String) -> Array[String] {
+  match list {
+    Some(keys) => {
+      keys.push(key)
+      keys
+    }
+    None => [key]
+  }
+}
+
+///|
+priv struct OrderedScan {
+  mut violations : Array[Violation]?
+  mut extras : Array[String]?
+  mut index : Int32
+}
+
+///|
 fn validate_ordered_record_fast(
   contract : Contract,
   values : Map[String, Json],
-) -> Array[Violation] {
-  let mut ordered_ok = true
-  let violations : Array[Violation] = []
-  let mut extras : Array[String]? = None
-  let mut index = 0
+) -> (Array[Violation], Bool) {
+  let state : OrderedScan = { violations: None, extras: None, index: 0, }
+  let ordered = contract.ordered
   values.each((key, value) => {
-    if ordered_ok &&
-      index < contract.ordered.length() &&
-      key == contract.ordered.unsafe_get(index).0 {
-      let (name, field) = contract.ordered.unsafe_get(index)
-      if !accepts_value(field, value) {
-        violations.push({ field: name, reason: "value_outside_domain", })
+    let at = state.index
+    if at >= 0 {
+      let entry = ordered.unsafe_get(at)
+      let (name, field) = entry
+      if key == name {
+        if accepts_value(field, value) {
+          state.index = at + 1
+        } else {
+          state.violations = Some(
+            add_violation(state.violations, {
+              field: name,
+              reason: "value_outside_domain",
+            }),
+          )
+          state.index = at + 1
+        }
+      } else {
+        state.index = -1
+        match contract.fields.get(key) {
+          Some(field) =>
+            if !accepts_value(field, value) {
+              state.violations = Some(
+                add_violation(state.violations, {
+                  field: key,
+                  reason: "value_outside_domain",
+                }),
+              )
+            }
+          None =>
+            if !contract.open {
+              state.extras = Some(add_violation_key(state.extras, key))
+            }
+        }
       }
-      index += 1
     } else {
-      ordered_ok = false
       match contract.fields.get(key) {
         Some(field) =>
           if !accepts_value(field, value) {
-            violations.push({ field: key, reason: "value_outside_domain", })
+            state.violations = Some(
+              add_violation(state.violations, {
+                field: key,
+                reason: "value_outside_domain",
+              }),
+            )
           }
         None =>
-          match extras {
-            Some(names) => names.push(key)
-            None => extras = Some([key])
+          if !contract.open {
+            state.extras = Some(add_violation_key(state.extras, key))
           }
       }
     }
   })
-  if ordered_ok {
-    return violations
+  if state.index >= 0 {
+    let found = match state.violations {
+      Some(found) => found
+      None => []
+    }
+    return (found, true)
   }
-  if extras is Some(_) && !contract.required_fields.is_empty() {
+  if state.extras is Some(_) && !contract.required_fields.is_empty() {
+    return (validate_record_fields(contract, values), false)
+  }
+  let found = match state.violations {
+    Some(found) => {
+      found.sort_by_key(violation => violation.field)
+      found
+    }
+    None => []
+  }
+  let result : Array[Violation] = match state.extras {
+    Some(names) => {
+      names.sort()
+      for name in names {
+        found.push({ field: name, reason: "unknown_field", })
+      }
+      found
+    }
+    None => found
+  }
+  (result, false)
+}
+
+///|
+priv struct UnorderedScan {
+  mut violations : Array[Violation]?
+  mut extras : Array[String]?
+}
+
+///|
+fn validate_unordered_record_fast(
+  contract : Contract,
+  values : Map[String, Json],
+) -> Array[Violation] {
+  let state : UnorderedScan = { violations: None, extras: None, }
+  let fields = contract.fields
+  values.each((key, value) => {
+    match fields.get(key) {
+      Some(field) =>
+        if !accepts_value(field, value) {
+          state.violations = Some(
+            add_violation(state.violations, {
+              field: key,
+              reason: "value_outside_domain",
+            }),
+          )
+        }
+      None => state.extras = Some(add_violation_key(state.extras, key))
+    }
+  })
+  if state.extras is Some(_) {
     return validate_record_fields(contract, values)
   }
-  if !violations.is_empty() {
-    violations.sort_by_key(violation => violation.field)
-  }
-  match extras {
-    Some(names) => {
-      if !names.is_empty() {
-        names.sort()
-      }
-      for name in names {
-        violations.push({ field: name, reason: "unknown_field", })
-      }
+  match state.violations {
+    Some(found) => {
+      found.sort_by_key(violation => violation.field)
+      found
     }
-    None => ()
+    None => []
   }
-  violations
 }
 
 ///|
@@ -493,18 +654,6 @@ fn validate_ordered_record(
   contract : Contract,
   values : Map[String, Json],
 ) -> Array[Violation] {
-  if !contract.open &&
-    (
-      contract.required_fields.is_empty() ||
-      contract.required_fields.length() == values.length()
-    ) &&
-    values.length() == contract.ordered.length() {
-    let keys = values.keys()
-    if keys.next() == Some(contract.ordered.unsafe_get(0).0) &&
-      keys.next() == Some(contract.ordered.unsafe_get(1).0) {
-      return validate_ordered_record_fast(contract, values)
-    }
-  }
   let violations : Array[Violation] = []
   let mut known = 0
   let entries = values.iter()
@@ -580,27 +729,35 @@ fn validate_sparse_required(
 
 ///|
 pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
+  validate_detailed(contract, record).0
+}
+
+///|
+fn validate_detailed(
+  contract : Contract,
+  record : Json,
+) -> (Array[Violation], Bool) {
   guard record is Object(values) else {
-    return [{ field: "", reason: "record_must_be_object", }]
+    return ([{ field: "", reason: "record_must_be_object", }], false)
   }
   let ordered = contract.ordered
   let declared = ordered.length()
   if declared == 0 {
     if contract.open || values.is_empty() {
-      return []
+      return ([], false)
     }
     let names = values.keys().to_array()
     names.sort()
-    return names.map(name => { field: name, reason: "unknown_field", })
+    return (names.map(name => { field: name, reason: "unknown_field", }), false)
   }
   let required = contract.required_fields.length()
   let count = values.length()
   if count == 0 {
     if required == 0 {
-      return []
+      return ([], false)
     }
     if contract.missing_fields is Some(missing) {
-      return missing.copy()
+      return (missing.copy(), false)
     }
     let missing : Array[Violation] = contract.required_fields.map(entry => {
       field: entry.0,
@@ -609,20 +766,33 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
     if required >= 8 {
       contract.missing_fields = Some(missing.copy())
     }
-    return missing
+    return (missing, false)
   }
   if required >= 24 && count <= required / 24 {
-    return validate_sparse_required(contract, values)
+    return (validate_sparse_required(contract, values), false)
   }
   if count <= declared / 2 - required ||
     (!contract.open && count > declared && required <= declared / 2) {
-    return validate_record_fields(contract, values)
+    return (validate_record_fields(contract, values), false)
   }
-  if count >= 4 &&
-    count <= declared &&
-    (count >= 16 || ordered.unsafe_get(0).0.length() >= 8) &&
-    values.keys().next() == Some(ordered.unsafe_get(0).0) {
-    return validate_ordered_record(contract, values)
+  if (count >= 16 || ordered.unsafe_get(0).0.length() >= 8) &&
+    count >= 4 &&
+    count <= declared {
+    let keys = values.keys()
+    let first_ok = match keys.next() {
+      Some(first) => first == ordered.unsafe_get(0).0
+      None => false
+    }
+    if first_ok {
+      if count == declared &&
+        (required == 0 || (!contract.open && required == count)) {
+        return validate_ordered_record_fast(contract, values)
+      }
+      return (validate_ordered_record(contract, values), false)
+    }
+    if !contract.open && count == declared {
+      return (validate_unordered_record_fast(contract, values), false)
+    }
   }
   let violations : Array[Violation] = []
   let mut known = 0
@@ -651,5 +821,5 @@ pub fn validate(contract : Contract, record : Json) -> Array[Violation] {
       violations.push({ field: name, reason: "unknown_field", })
     }
   }
-  violations
+  (violations, false)
 }

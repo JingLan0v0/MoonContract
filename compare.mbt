@@ -6,11 +6,6 @@ pub(all) struct Finding {
 }
 
 ///|
-fn number(n : Int32) -> Json {
-  Json::number(n.to_double())
-}
-
-///|
 fn sample(domain : Domain) -> Json {
   match domain {
     Integer(low, _) => Json::number(low.to_double())
@@ -37,9 +32,9 @@ fn difference(source_field : Field, target_field : Field) -> Json? {
   match (source_field.domain, target_field.domain) {
     (Integer(low, high), Integer(target_low, target_high)) =>
       if low < target_low || low > target_high {
-        Some(number(low))
+        Some(Json::number(low.to_double()))
       } else if high > target_high {
-        Some(number(high))
+        Some(Json::number(high.to_double()))
       } else {
         None
       }
@@ -107,11 +102,14 @@ fn required_record(source : Contract) -> Map[String, Json] {
 }
 
 ///|
-fn witness(source : Contract, extra : (String, Json)?) -> Json {
-  let record = required_record(source).copy()
-  if extra is Some((name, value)) {
-    record[name] = value
-  }
+fn witness(base : Map[String, Json]) -> Json {
+  Json::object(base.copy())
+}
+
+///|
+fn witness_extra(base : Map[String, Json], name : String, value : Json) -> Json {
+  let record = base.copy()
+  record[name] = value
   Json::object(record)
 }
 
@@ -122,44 +120,80 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
   if physical_equal(source, target) {
     return []
   }
+  let base = required_record(source)
   let findings : Array[Finding] = []
   let retired : Array[(String, Field)] = []
-  let source_count = source.ordered.length()
+  let source_ordered = source.ordered
+  let target_open = target.open
+  let source_open = source.open
+  let source_count = source_ordered.length()
   let mut cursor = 0
   for (name, next) in target.ordered {
     let mut previous : Field? = None
-    while cursor < source_count {
-      let entry = source.ordered[cursor]
-      if entry.0 == name {
-        previous = Some(entry.1)
-        cursor += 1
-        break
-      }
-      if entry.0 > name {
-        break
-      }
-      if !target.open {
-        retired.push(entry)
-      }
+    if cursor < source_count && source_ordered.unsafe_get(cursor).0 == name {
+      previous = Some(source_ordered.unsafe_get(cursor).1)
       cursor += 1
+    } else {
+      while cursor < source_count {
+        let entry = source_ordered.unsafe_get(cursor)
+        if entry.0 == name {
+          previous = Some(entry.1)
+          cursor += 1
+          break
+        }
+        if entry.0 > name {
+          break
+        }
+        if !target_open {
+          retired.push(entry)
+        }
+        cursor += 1
+      }
     }
-    if next.required && !(previous is Some(field) && field.required) {
-      findings.push({
-        field: name,
-        reason: "new_required",
-        witness: witness(source, None),
-      })
+    if next.required {
+      match previous {
+        Some(field) =>
+          if !field.required {
+            findings.push({
+              field: name,
+              reason: "new_required",
+              witness: witness(base),
+            })
+          }
+        None =>
+          findings.push({
+            field: name,
+            reason: "new_required",
+            witness: witness(base),
+          })
+      }
     }
     match previous {
-      Some(field) =>
-        if difference(field, next) is Some(value) {
+      Some(field) => {
+        let narrowed = if field.nullable && !next.nullable {
+          Some(Json::null())
+        } else {
+          match (field.domain, next.domain) {
+            (Integer(low, high), Integer(target_low, target_high)) =>
+              if low < target_low || low > target_high {
+                Some(Json::number(low.to_double()))
+              } else if high > target_high {
+                Some(Json::number(high.to_double()))
+              } else {
+                None
+              }
+            _ => difference(field, next)
+          }
+        }
+        if narrowed is Some(value) {
           findings.push({
             field: name,
             reason: "narrowed_domain",
-            witness: witness(source, Some((name, value))),
+            witness: witness_extra(base, name, value),
           })
         }
-      None if source.open => {
+      }
+      None if source_open => {
         let rejected = if next.nullable {
           Json::array([])
         } else {
@@ -168,24 +202,24 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
         findings.push({
           field: name,
           reason: "previously_unrestricted",
-          witness: witness(source, Some((name, rejected))),
+          witness: witness_extra(base, name, rejected),
         })
       }
       None => ()
     }
   }
-  if !target.open {
+  if !target_open {
     for index in cursor..<source_count {
-      retired.push(source.ordered[index])
+      retired.push(source_ordered.unsafe_get(index))
     }
     for (name, field) in retired {
       findings.push({
         field: name,
         reason: "removed_field",
-        witness: witness(source, Some((name, sample(field.domain)))),
+        witness: witness_extra(base, name, sample(field.domain)),
       })
     }
-    if source.open {
+    if source_open {
       let mut extra = "_extra"
       let mut i = 0
       while source.fields.contains(extra) || target.fields.contains(extra) {
@@ -195,7 +229,7 @@ pub fn compare(source : Contract, target : Contract) -> Array[Finding] {
       findings.push({
         field: extra,
         reason: "closed_record",
-        witness: witness(source, Some((extra, Json::null()))),
+        witness: witness_extra(base, extra, Json::null()),
       })
     }
   }

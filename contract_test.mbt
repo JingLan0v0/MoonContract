@@ -674,3 +674,24 @@ test "descending field declarations preserve first error and diagnostic order" {
     assert_eq(error, "101: unknown field type")
   }
 }
+
+///|
+test "open partial validation keeps diagnostics sorted after a prefix mismatch" {
+  let schema = @contract.parse_contract(
+    @contract.parse_json(
+      (
+        #|{"open":true,"fields":{"a":{"type":"bool"},"b":{"type":"bool"},"c":{"type":"bool"},"d":{"type":"bool"},"e":{"type":"bool"},"f":{"type":"bool"},"g":{"type":"bool"},"h":{"type":"bool"},"i":{"type":"bool"},"j":{"type":"bool","required":true}}}
+      ),
+    ),
+  )
+  let input = @contract.parse_json(
+    (
+      #|{"a":true,"extra":null,"g":1,"b":null}
+    ),
+  )
+  let issues = @contract.validate(schema, input)
+  assert_eq(issues.map(v => v.field), ["b", "g", "j"])
+  assert_eq(issues.map(v => v.reason), [
+    "value_outside_domain", "value_outside_domain", "required",
+  ])
+}

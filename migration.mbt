@@ -279,13 +279,11 @@ fn read_migration(
 
 ///|
 fn check_entry(code : String, position : Int32, details : Json) -> Json {
-  Json::object(
-    Map([
-      ("index", Json::number(position.to_double())),
-      ("outcome", Json::string(code)),
-      ("details", details),
-    ]),
-  )
+  let entry : Map[String, Json] = Map([], capacity=3)
+  entry["index"] = Json::number(position.to_double())
+  entry["outcome"] = Json::string(code)
+  entry["details"] = details
+  Json::object(entry)
 }
 
 ///|
@@ -299,6 +297,7 @@ pub struct Rehearsal {
   priv null_replacement_names : Array[String]
   priv diagnostic_names : Array[String]
   priv complete_source_names : Array[String]?
+  priv ordered_source_names : Array[String]
   priv unchanged_target : Contract?
   priv migrated_target : Contract?
 }
@@ -441,10 +440,11 @@ pub fn prepare_rehearsal(
       rewrite_fields[name] = false
     }
   }
+  let ordered_source_names = source.ordered.map(entry => entry.0)
   let complete_source_names = if source.open {
     None
   } else {
-    Some(source.ordered.map(entry => entry.0))
+    Some(ordered_source_names)
   }
   let can_migrate = !affected_names.is_empty() ||
     !default_names.is_empty() ||
@@ -480,6 +480,7 @@ pub fn prepare_rehearsal(
     default_names,
     diagnostic_names,
     complete_source_names,
+    ordered_source_names,
     unchanged_target: unchanged_target_contract(source, target),
     migrated_target: if can_migrate {
       migrated_target_contract(source, target, rules, rewrite_fields)
@@ -551,19 +552,15 @@ priv enum PreviewTask {
 
 ///|
 /// Detach nested arrays and objects from the input before returning a preview.
-fn detach_preview_fields(
-  fields : Map[String, Json],
-) -> Unit raise ContractError {
+fn detach_preview_fields(fields : Map[String, Json]) -> Bool {
   let tasks : Array[PreviewTask] = []
-  let copy_child = fn(
-    value : Json,
-    path : PreviewPath,
-  ) -> Json raise ContractError {
+  let mut failed = false
+  let copy_child = fn(value : Json, path : PreviewPath) -> Json? {
     let mut first_child = 0
     match value {
       Object(source) if source.is_empty() =>
-        return Json::object(Map([], capacity=0))
-      Array(source) if source.is_empty() => return Json::array([])
+        return Some(Json::object(Map([], capacity=0)))
+      Array(source) if source.is_empty() => return Some(Json::array([]))
       Array(source) => {
         while first_child < source.length() {
           if source[first_child] is (Array(_) | Object(_)) {
@@ -572,7 +569,7 @@ fn detach_preview_fields(
           first_child += 1
         }
         if first_child == source.length() {
-          return Json::array(source.copy())
+          return Some(Json::array(source.copy()))
         }
       }
       _ => ()
@@ -583,7 +580,7 @@ fn detach_preview_fields(
       _ => false
     }
     if repeats {
-      raise ContractError("preview cannot copy cyclic JSON")
+      return None
     }
     let distance = path.distance + 1
     let next_path = if distance >= path.window {
@@ -606,40 +603,52 @@ fn detach_preview_fields(
         if source.capacity() / 4 <= source.length() {
           let target = source.copy()
           tasks.push(PreviewObjectTask(source, target, next_path))
-          Json::object(target)
+          Some(Json::object(target))
         } else {
           let target : Map[String, Json] = Map([], capacity=source.length())
           tasks.push(PreviewObjectBuildTask(source, target, next_path))
-          Json::object(target)
+          Some(Json::object(target))
         }
       Array(source) => {
         let target = source.copy()
         tasks.push(PreviewArrayTask(source, target, next_path, first_child))
-        Json::array(target)
+        Some(Json::array(target))
       }
-      _ => value
+      _ => Some(value)
     }
   }
   let root_path = { checkpoint: Json::null(), window: 0, distance: 0, }
   fields.each((name, value) => {
     match value {
-      Object(_) | Array(_) => fields[name] = copy_child(value, root_path)
+      Object(_) | Array(_) =>
+        match copy_child(value, root_path) {
+          Some(copied) => fields[name] = copied
+          None => failed = true
+        }
       _ => ()
     }
   })
-  while tasks.pop() is Some(task) {
+  while !failed && tasks.pop() is Some(task) {
     match task {
       PreviewObjectTask(source, target, path) =>
         source.each((name, value) => {
           match value {
-            Object(_) | Array(_) => target[name] = copy_child(value, path)
+            Object(_) | Array(_) =>
+              match copy_child(value, path) {
+                Some(copied) => target[name] = copied
+                None => failed = true
+              }
             _ => ()
           }
         })
       PreviewObjectBuildTask(source, target, path) =>
         source.each((name, value) => {
           match value {
-            Object(_) | Array(_) => target[name] = copy_child(value, path)
+            Object(_) | Array(_) =>
+              match copy_child(value, path) {
+                Some(copied) => target[name] = copied
+                None => failed = true
+              }
             _ => target[name] = value
           }
         })
@@ -647,12 +656,17 @@ fn detach_preview_fields(
         for index in first_child..<source.length() {
           let value = source[index]
           match value {
-            Object(_) | Array(_) => target[index] = copy_child(value, path)
+            Object(_) | Array(_) =>
+              match copy_child(value, path) {
+                Some(copied) => target[index] = copied
+                None => failed = true
+              }
             _ => ()
           }
         }
     }
   }
+  !failed
 }
 
 ///|
@@ -674,12 +688,63 @@ fn keys_match_preview_order(
   record : Map[String, Json],
   names : Array[String],
 ) -> Bool {
+  if record.length() != names.length() {
+    return false
+  }
   let mut index = 0
-  for key in record.keys() {
-    if key != names.unsafe_get(index) {
+  record.each((key, _) => {
+    if index >= 0 {
+      if key == names.unsafe_get(index) {
+        index += 1
+      } else {
+        index = -1
+      }
+    }
+  })
+  index >= 0
+}
+
+///|
+fn domains_equal(left : Domain, right : Domain) -> Bool {
+  match (left, right) {
+    (Integer(low, high), Integer(other_low, other_high)) =>
+      low == other_low && high == other_high
+    (Text(None), Text(None)) => true
+    (Text(Some(first)), Text(Some(second))) => {
+      let values = first.sorted
+      let others = second.sorted
+      if values.length() != others.length() {
+        return false
+      }
+      for index, value in values {
+        if value != others.unsafe_get(index) {
+          return false
+        }
+      }
+      true
+    }
+    (Flag, Flag) => true
+    _ => false
+  }
+}
+
+///|
+fn same_field_shape(left : Field, right : Field) -> Bool {
+  left.required == right.required &&
+  left.nullable == right.nullable &&
+  domains_equal(left.domain, right.domain)
+}
+
+///|
+fn same_contract_shape(left : Contract, right : Contract) -> Bool {
+  if left.open != right.open || left.ordered.length() != right.ordered.length() {
+    return false
+  }
+  for index, (name, field) in left.ordered {
+    let (other_name, other_field) = right.ordered.unsafe_get(index)
+    if name != other_name || !same_field_shape(field, other_field) {
       return false
     }
-    index += 1
   }
   true
 }
@@ -688,6 +753,7 @@ fn keys_match_preview_order(
 priv struct BatchNameCache {
   mut entry : (Array[String], Array[String])?
   mut disabled : Bool
+  mut direct : Bool
 }
 
 ///|
@@ -704,6 +770,7 @@ fn BatchNameCache::fallback_names(
         }
         self.disabled = true
         self.entry = None
+        self.direct = false
       }
       None => ()
     }
@@ -719,8 +786,105 @@ fn BatchNameCache::fallback_names(
   if keys.length() > 1 {
     keys.sort()
   }
+  self.direct = keys_match_preview_order(original, keys)
   self.entry = Some((raw, keys))
   keys
+}
+
+///|
+fn sparse_is_noop(
+  original : Map[String, Json],
+  affected_names : Array[String],
+  has_drops : Bool,
+  drops : Map[String, Bool],
+  numbers : Map[String, NumberConversion],
+  remaps : Map[String, Map[String, Json]],
+  null_replacement_names : Array[String],
+  default_names : Array[String],
+) -> Bool {
+  for name in affected_names {
+    if has_drops && drops.contains(name) {
+      return false
+    }
+    match original.get(name) {
+      Some(value) =>
+        match value {
+          Number(_, repr~) =>
+            match numbers.get(name) {
+              Some(Multiply(factor)) =>
+                if factor != 1 || repr is Some(_) {
+                  return false
+                }
+              Some(Divide(divisor)) =>
+                if divisor != 1 || repr is Some(_) {
+                  return false
+                }
+              None => ()
+            }
+          String(label) =>
+            match remaps.get(name) {
+              Some(choices) => if choices.get(label) is Some(_) { return false }
+              None => ()
+            }
+          _ => ()
+        }
+      None => ()
+    }
+  }
+  for name in null_replacement_names {
+    if original.get(name) is Some(Null) {
+      return false
+    }
+  }
+  for name in default_names {
+    if original.get(name) is None {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn complete_transfers(
+  fields : Array[(String, Field)],
+  renames : Map[String, String],
+  drops : Map[String, Bool],
+) -> Array[(String, Field, String?)]? {
+  let seen : Map[String, Bool] = Map([], capacity=fields.length())
+  let transfers : Array[(String, Field, String?)] = Array(
+    capacity=fields.length(),
+  )
+  for (name, field) in fields {
+    if drops.contains(name) {
+      transfers.push((name, field, None))
+      continue
+    }
+    let to = renames.get(name).unwrap_or(name)
+    if seen.contains(to) {
+      return None
+    }
+    seen[to] = true
+    transfers.push((name, field, Some(to)))
+  }
+  Some(transfers)
+}
+
+///|
+fn transfer_valid_record(
+  original : Map[String, Json],
+  transfers : Array[(String, Field, String?)],
+  count : Int32,
+) -> Json? {
+  let result : Map[String, Json] = Map([], capacity=count)
+  for (from, field, destination) in transfers {
+    guard original.get(from) is Some(value) && accepts_value(field, value) else {
+      return None
+    }
+    if destination is Some(to) {
+      result[to] = value
+    }
+  }
+  Some(Json::object(result))
 }
 
 ///|
@@ -739,6 +903,7 @@ fn apply_batch(
     null_replacement_names,
     diagnostic_names,
     complete_source_names,
+    ordered_source_names,
     unchanged_target,
     migrated_target,
   } = plan
@@ -758,6 +923,17 @@ fn apply_batch(
   let cache_open_names = include_values && source.open && records.length() >= 8
   let mut name_cache : BatchNameCache? = None
   let has_remaps = !remaps.is_empty()
+  let transfers = if has_renames &&
+    records.length() >= 8 &&
+    !source.open &&
+    !has_numbers &&
+    !has_remaps &&
+    null_replacement_names.is_empty() &&
+    default_names.is_empty() {
+    complete_transfers(source.ordered, renames, drops)
+  } else {
+    None
+  }
   let ordered_rewrite = match complete_source_names {
     Some(names) => {
       let flags = FixedArray::make(names.length(), false)
@@ -768,13 +944,63 @@ fn apply_batch(
     }
     None => FixedArray::make(0, false)
   }
+  let mut identity_kinds = true
+  let ordered_numbers : FixedArray[NumberConversion?] = match
+    complete_source_names {
+    Some(names) if has_numbers => {
+      let conversions = FixedArray::make(names.length(), None)
+      for index, name in names {
+        let conversion = numbers.get(name)
+        conversions[index] = conversion
+        match conversion {
+          Some(Multiply(factor)) => if factor != 1 { identity_kinds = false }
+          Some(Divide(divisor)) => if divisor != 1 { identity_kinds = false }
+          None => ()
+        }
+      }
+      conversions
+    }
+    _ => FixedArray::make(0, None)
+  }
+  let ordered_kinds : FixedArray[Int32] = match complete_source_names {
+    Some(names) if has_numbers => {
+      let kinds = FixedArray::make(names.length(), 0)
+      for index, conversion in ordered_numbers {
+        kinds[index] = match conversion {
+          Some(Multiply(factor)) => if factor == 1 { 1 } else { 2 }
+          Some(Divide(divisor)) => if divisor == 1 { 1 } else { 2 }
+          None => 0
+        }
+      }
+      kinds
+    }
+    _ => FixedArray::make(0, 0)
+  }
   let mut passed = 0
+  let mut preview_failed = false
   let affected_half = affected_names.length() / 2
+  let identical_contract = same_contract_shape(source, target)
   let entries = records.mapi((i, record) => {
-    let source_issues = validate(source, record)
+    let transferred = if transfers is Some(entries) &&
+      record is Object(input) &&
+      input.length() == entries.length() {
+      transfer_valid_record(
+        input,
+        entries,
+        (entries.length() - drops.length()).max(0),
+      )
+    } else {
+      None
+    }
+    let (source_issues, source_ordered) = if transferred is Some(_) {
+      ([], false)
+    } else {
+      validate_detailed(source, record)
+    }
     if source_issues.length() > 0 {
       return check_entry("source_rejected", i, violations_json(source_issues))
     }
+    let mut values_changed = false
     guard record is Object(original) else {
       abort("validated record must be an object")
     }
@@ -795,9 +1021,18 @@ fn apply_batch(
       }
     }
     let needs_migration = has_affected_field ||
-      default_names.any(name => !original.contains(name)) ||
-      null_replacement_names.any(name => original.get(name) is Some(Null))
-    let updated = if !include_values && !needs_migration {
+      (
+        !default_names.is_empty() &&
+        default_names.any(name => !original.contains(name))
+      ) ||
+      (
+        !null_replacement_names.is_empty() &&
+        null_replacement_names.any(name => original.get(name) is Some(Null))
+      )
+    let updated = if transferred is Some(result) {
+      values_changed = true
+      result
+    } else if !include_values && !needs_migration {
       record
     } else if !needs_migration &&
       original.capacity() / 4 <= original.length() &&
@@ -805,7 +1040,7 @@ fn apply_batch(
         Some(names) =>
           names.length() >= 16 &&
           names.length() == original.length() &&
-          keys_match_preview_order(original, names)
+          (source_ordered || keys_match_preview_order(original, names))
         None =>
           target.open &&
           name_cache is None &&
@@ -818,6 +1053,7 @@ fn apply_batch(
         Some(names) if names.length() == original.length() => Some(names)
         _ => None
       }
+      let mut names_trusted = false
       let original_names = if !include_values &&
         target.open &&
         diagnostic_names.length() < original.length() {
@@ -833,17 +1069,28 @@ fn apply_batch(
           selected
         }
       } else if complete_order is Some(names) {
+        names_trusted = source_ordered
         names
+      } else if source_ordered {
+        names_trusted = true
+        ordered_source_names
       } else if cache_open_names &&
         (original.length() >= 32 || name_cache is Some(_)) {
-        match name_cache {
-          Some(cache) => cache.fallback_names(original)
+        let cache : BatchNameCache = match name_cache {
+          Some(cache) => cache
           None => {
-            let cache : BatchNameCache = { entry: None, disabled: false, }
+            let cache : BatchNameCache = {
+              entry: None,
+              disabled: false,
+              direct: false,
+            }
             name_cache = Some(cache)
-            cache.fallback_names(original)
+            cache
           }
         }
+        let names = cache.fallback_names(original)
+        names_trusted = cache.direct
+        names
       } else {
         let names = original.keys().to_array()
         names.sort()
@@ -851,7 +1098,7 @@ fn apply_batch(
       }
       let capacity = (original_names.length() - drops.length()).max(0)
       let reuse_order = !needs_migration &&
-        keys_match_preview_order(original, original_names) &&
+        (names_trusted || keys_match_preview_order(original, original_names)) &&
         original.capacity() / 4 <= original.length()
       let sparse_copy = needs_migration &&
         !has_renames &&
@@ -859,28 +1106,127 @@ fn apply_batch(
         original.capacity() / 4 <= capacity &&
         affected_names.length() + null_replacement_names.length() <
         original.length() / 2 &&
-        keys_match_preview_order(original, original_names)
-      let changed : Map[String, Json] = if reuse_order || sparse_copy {
+        (names_trusted || keys_match_preview_order(original, original_names))
+      let rewrite_shape = rewrite_count >= original_names.length() &&
+        !has_renames &&
+        !has_drops &&
+        !sparse_copy &&
+        complete_order is Some(_) &&
+        original_names.length() == source.ordered.length() &&
+        !has_remaps &&
+        null_replacement_names.is_empty() &&
+        default_names.is_empty()
+      let mut rewrite_ordered = false
+      let mut rewrite_noop = false
+      if rewrite_shape {
+        let mut order_ok = true
+        let mut value_ok = true
+        let mut index = 0
+        if source_ordered {
+          if !has_numbers || identity_kinds {
+            if has_numbers {
+              original.each((_, value) => {
+                if value is Number(_, repr~) {
+                  if repr is Some(_) {
+                    value_ok = false
+                  }
+                }
+                index += 1
+              })
+            } else {
+              index = original.length()
+            }
+          } else {
+            original.each((_, value) => {
+              if value_ok && has_numbers {
+                if value is Number(_, repr~) {
+                  let kind = ordered_kinds.unsafe_get(index)
+                  if kind == 2 || (kind == 1 && repr is Some(_)) {
+                    value_ok = false
+                  }
+                }
+              }
+              index += 1
+            })
+          }
+        } else {
+          original.each((name, value) => {
+            if order_ok {
+              if name == original_names.unsafe_get(index) {
+                if value_ok && has_numbers {
+                  if value is Number(_, repr~) {
+                    let kind = ordered_kinds.unsafe_get(index)
+                    if kind == 2 || (kind == 1 && repr is Some(_)) {
+                      value_ok = false
+                    }
+                  }
+                }
+                index += 1
+              } else {
+                order_ok = false
+              }
+            }
+          })
+        }
+        rewrite_ordered = order_ok && index == original_names.length()
+        rewrite_noop = rewrite_ordered && value_ok
+      }
+      let rewrite_base = rewrite_ordered ||
+        (
+          rewrite_count >= original_names.length() &&
+          !has_renames &&
+          !has_drops &&
+          !sparse_copy &&
+          (names_trusted || keys_match_preview_order(original, original_names))
+        )
+      let mut rewrite_copy = false
+      let sparse_noop = sparse_copy &&
+        sparse_is_noop(
+          original, affected_names, has_drops, drops, numbers, remaps, null_replacement_names,
+          default_names,
+        )
+      let changed : Map[String, Json] = if sparse_noop || rewrite_noop {
+        if include_values {
+          original.copy()
+        } else {
+          original
+        }
+      } else if sparse_copy {
+        if !include_values && migrated_target is Some(projected) {
+          Map([], capacity=projected.fields.length())
+        } else {
+          original.copy()
+        }
+      } else if reuse_order {
+        original.copy()
+      } else if rewrite_base && !rewrite_noop {
+        rewrite_copy = true
         original.copy()
       } else {
         Map([], capacity~)
       }
-      if needs_migration {
+      if needs_migration && !(sparse_copy && sparse_noop) && !rewrite_noop {
         if sparse_copy {
           for name in affected_names {
             if has_drops && drops.contains(name) {
               changed.remove(name)
+              values_changed = true
               continue
             }
             match original.get(name) {
               Some(value) =>
                 match value {
-                  Number(raw, ..) =>
+                  Number(raw, repr~) =>
                     match numbers.get(name) {
                       Some(Multiply(factor)) =>
-                        changed[name] = Json::number(
-                          raw.to_int().to_double() * factor.to_double(),
-                        )
+                        if factor == 1 && repr is None {
+                          ()
+                        } else {
+                          changed[name] = Json::number(
+                            raw.to_int().to_double() * factor.to_double(),
+                          )
+                          values_changed = true
+                        }
                       Some(Divide(divisor)) => {
                         let n = raw.to_int()
                         if n % divisor != 0 {
@@ -890,7 +1236,14 @@ fn apply_batch(
                             Json::string(name),
                           )
                         }
-                        changed[name] = Json::number((n / divisor).to_double())
+                        if divisor == 1 && repr is None {
+                          ()
+                        } else {
+                          changed[name] = Json::number(
+                            (n / divisor).to_double(),
+                          )
+                          values_changed = true
+                        }
                       }
                       None => ()
                     }
@@ -898,7 +1251,10 @@ fn apply_batch(
                     match remaps.get(name) {
                       Some(choices) =>
                         match choices.get(label) {
-                          Some(migrated) => changed[name] = migrated
+                          Some(migrated) => {
+                            changed[name] = migrated
+                            values_changed = true
+                          }
                           None => ()
                         }
                       None => ()
@@ -911,101 +1267,201 @@ fn apply_batch(
           for name in null_replacement_names {
             if original.get(name) is Some(Null) {
               changed[name] = null_replacements[name]
+              values_changed = true
             }
           }
           for name in default_names {
-            if changed.get(name) is None {
+            if changed.get(name) is None &&
+              (
+                include_values ||
+                original.get(name) is None ||
+                (has_drops && drops.contains(name))
+              ) {
               changed[name] = defaults[name]
+              values_changed = true
+            }
+          }
+          if !include_values && migrated_target is Some(projected) {
+            for (name, _) in projected.ordered {
+              if changed.get(name) is None {
+                match original.get(name) {
+                  Some(value) => changed[name] = value
+                  None => ()
+                }
+              }
             }
           }
         } else {
-          let skip_unrelated = rewrite_count < original_names.length() >> 1
+          let skip_unrelated = rewrite_count * 2 < original_names.length()
           let ordered_flags = complete_order is Some(_) &&
             original_names.length() == source.ordered.length()
-          for index, name in original_names {
-            let rewrite = if ordered_flags {
-              ordered_rewrite.unsafe_get(index)
-            } else {
-              rewrite_fields.contains(name)
-            }
-            if skip_unrelated && !rewrite {
-              changed[name] = original[name]
-              continue
-            }
-            if has_drops && drops.contains(name) {
-              continue
-            }
-            let to = if has_renames {
-              renames.get(name).unwrap_or(name)
-            } else {
-              name
-            }
-            let previous = if has_renames { changed.get(to) } else { None }
-            if previous is Some(_) && !merge_equal_renames {
-              return check_entry("rename_collision", i, Json::string(to))
-            }
-            let value = original[name]
-            let migrated = match value {
-              Null => null_replacements.get(to).unwrap_or(value)
-              Number(raw, ..) => {
-                let conversion = if has_numbers {
-                  numbers.get(name)
-                } else {
-                  None
-                }
-                match conversion {
-                  Some(Multiply(factor)) =>
-                    Json::number(raw.to_int().to_double() * factor.to_double())
-                  Some(Divide(divisor)) => {
-                    let n = raw.to_int()
-                    if n % divisor != 0 {
-                      return check_entry(
-                        "inexact_division",
-                        i,
-                        Json::string(to),
-                      )
+          let rewrite_table = ordered_rewrite
+          let number_table = ordered_numbers
+          if rewrite_copy && ordered_flags {
+            let mut index = 0
+            let mut failure : Json? = None
+            original.each((name, value) => {
+              if index >= 0 {
+                let migrated = match value {
+                  Null => null_replacements.get(name).unwrap_or(value)
+                  Number(raw, repr~) if has_numbers =>
+                    match number_table.unsafe_get(index) {
+                      Some(Multiply(factor)) =>
+                        if factor == 1 && repr is None {
+                          value
+                        } else {
+                          Json::number(
+                            raw.to_int().to_double() * factor.to_double(),
+                          )
+                        }
+                      Some(Divide(divisor)) => {
+                        let n = raw.to_int()
+                        if n % divisor != 0 {
+                          failure = Some(
+                            check_entry(
+                              "inexact_division",
+                              i,
+                              Json::string(name),
+                            ),
+                          )
+                          index = -1
+                          value
+                        } else if divisor == 1 && repr is None {
+                          value
+                        } else {
+                          Json::number((n / divisor).to_double())
+                        }
+                      }
+                      None => value
                     }
-                    Json::number((n / divisor).to_double())
+                  String(label) =>
+                    match remaps.get(name) {
+                      Some(choices) => choices.get(label).unwrap_or(value)
+                      None => value
+                    }
+                  _ => value
+                }
+                if index >= 0 {
+                  if !physical_equal(migrated, value) {
+                    changed[name] = migrated
+                    values_changed = true
                   }
-                  None => value
+                  index += 1
                 }
               }
-              String(label) => {
-                let choices_map = if has_remaps {
-                  remaps.get(name)
-                } else {
-                  None
-                }
-                match choices_map {
-                  Some(choices) => choices.get(label).unwrap_or(value)
-                  None => value
-                }
-              }
-              _ => value
+            })
+            match failure {
+              Some(report) => return report
+              None => ()
             }
-            if previous is Some(existing) {
-              let field = target.fields[to]
-              if !accepts_value(field, existing) ||
-                !accepts_value(field, migrated) ||
-                existing != migrated {
+          } else {
+            for index, name in original_names {
+              let rewrite = if ordered_flags {
+                rewrite_table.unsafe_get(index)
+              } else {
+                rewrite_fields.contains(name)
+              }
+              if skip_unrelated && !rewrite {
+                changed[name] = original[name]
+                continue
+              }
+              if has_drops && drops.contains(name) {
+                continue
+              }
+              let to = if has_renames {
+                renames.get(name).unwrap_or(name)
+              } else {
+                name
+              }
+              let previous = if has_renames { changed.get(to) } else { None }
+              if previous is Some(_) && !merge_equal_renames {
                 return check_entry("rename_collision", i, Json::string(to))
               }
-            } else {
-              changed[to] = migrated
+              let value = original[name]
+              let migrated = match value {
+                Null => null_replacements.get(to).unwrap_or(value)
+                Number(raw, repr~) => {
+                  let conversion = if has_numbers {
+                    if ordered_flags {
+                      number_table.unsafe_get(index)
+                    } else {
+                      numbers.get(name)
+                    }
+                  } else {
+                    None
+                  }
+                  match conversion {
+                    Some(Multiply(factor)) =>
+                      if factor == 1 && repr is None {
+                        value
+                      } else {
+                        Json::number(
+                          raw.to_int().to_double() * factor.to_double(),
+                        )
+                      }
+                    Some(Divide(divisor)) => {
+                      let n = raw.to_int()
+                      if n % divisor != 0 {
+                        return check_entry(
+                          "inexact_division",
+                          i,
+                          Json::string(to),
+                        )
+                      }
+                      if divisor == 1 && repr is None {
+                        value
+                      } else {
+                        Json::number((n / divisor).to_double())
+                      }
+                    }
+                    None => value
+                  }
+                }
+                String(label) => {
+                  let choices_map = if has_remaps {
+                    remaps.get(name)
+                  } else {
+                    None
+                  }
+                  match choices_map {
+                    Some(choices) => choices.get(label).unwrap_or(value)
+                    None => value
+                  }
+                }
+                _ => value
+              }
+              if previous is Some(existing) {
+                let field = target.fields[to]
+                if !accepts_value(field, existing) ||
+                  !accepts_value(field, migrated) ||
+                  existing != migrated {
+                  return check_entry("rename_collision", i, Json::string(to))
+                }
+              } else if !(rewrite_copy && physical_equal(migrated, value)) {
+                changed[to] = migrated
+                values_changed = true
+              }
             }
           }
           for name in default_names {
             if changed.get(name) is None {
               changed[name] = defaults[name]
+              values_changed = true
             }
           }
         }
-      } else if !reuse_order {
+      } else if !reuse_order && !sparse_noop && !rewrite_noop {
         for name in original_names {
           changed[name] = original[name]
         }
       }
-      Json::object(changed)
+      if !include_values &&
+        !values_changed &&
+        (reuse_order || sparse_copy || rewrite_copy || rewrite_noop) {
+        record
+      } else {
+        Json::object(changed)
+      }
     }
     let target_issues = if !needs_migration &&
       unchanged_target is Some(projected) {
@@ -1016,6 +1472,8 @@ fn apply_batch(
       } else {
         validate(projected, updated)
       }
+    } else if identical_contract && !values_changed {
+      []
     } else {
       validate(target, updated)
     }
@@ -1025,7 +1483,9 @@ fn apply_batch(
     passed += 1
     let details = if include_values {
       if source.open && target.open && updated is Object(fields) {
-        detach_preview_fields(fields)
+        if !detach_preview_fields(fields) {
+          preview_failed = true
+        }
       }
       updated
     } else {
@@ -1033,6 +1493,9 @@ fn apply_batch(
     }
     check_entry("ready", i, details)
   })
+  if preview_failed {
+    raise ContractError("preview cannot copy cyclic JSON")
+  }
   let record_count = records.length()
   let all_ready = passed == record_count
   (
