@@ -1,3 +1,8 @@
+# MoonContract 0.1.81
+
+Published on 2026-12-28. Streamline partial record validation and batch migration while keeping preview data independent.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.80
 
 Published on 2026-12-26. Normalize descending field declarations in linear time while retaining diagnostic order.

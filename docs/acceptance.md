@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.81 publication on 2026-12-28
+
+Streamline partial record validation and batch migration while keeping preview data independent.
+
+The release source `39a4ddd7b332ec49d38edd15c0e21c0dae47cb37` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/52211883396).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.81.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.81) and registry SHA-256 `03d6ba73cb858c5db83406f0a08cdd23cc261791520a132e16fb2a3cc84db962`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.80 publication on 2026-12-26
 
 Normalize descending field declarations in linear time while retaining diagnostic order.
