@@ -1,18 +1,22 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "JingLan0v0/contract"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
 pub fn compare(Contract, Contract) -> Array[Finding]
 
-pub fn execute(Json) -> (Json, Bool) raise ContractError
+pub fn execute(@json.Json) -> (@json.Json, Bool) raise ContractError
 
-pub fn parse_contract(Json) -> Contract raise ContractError
+pub fn parse_contract(@json.Json) -> Contract raise ContractError
 
-pub fn parse_json(String) -> Json raise ContractError
+pub fn parse_json(String) -> @json.Json raise ContractError
 
-pub fn prepare_rehearsal(Contract, Contract, Json) -> Rehearsal raise ContractError
+pub fn prepare_rehearsal(Contract, Contract, @json.Json) -> Rehearsal raise ContractError
 
-pub fn validate(Contract, Json) -> Array[Violation]
+pub fn validate(Contract, @json.Json) -> Array[Violation]
 
 // Errors
 pub(all) suberror ContractError {
@@ -27,13 +31,13 @@ pub struct Contract {
 pub(all) struct Finding {
   field : String
   reason : String
-  witness : Json
+  witness : @json.Json
 }
 
 pub struct Rehearsal {
   // private fields
 }
-pub fn Rehearsal::run(Self, Array[Json], diagnostics? : Bool) -> (Json, Bool) raise ContractError
+pub fn Rehearsal::run(Self, Array[@json.Json], diagnostics? : Bool) -> (@json.Json, Bool) raise ContractError
 
 pub(all) struct Violation {
   field : String
