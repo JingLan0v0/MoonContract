@@ -695,3 +695,45 @@ test "open partial validation keeps diagnostics sorted after a prefix mismatch" 
     "value_outside_domain", "value_outside_domain", "required",
   ])
 }
+
+///|
+test "sparse required diagnostics preserve positions and independent results" {
+  let fields : Map[String, Json] = Map([])
+  let spec = @contract.parse_json("{\"type\":\"bool\",\"required\":true}")
+  for i in 0..<64 {
+    fields[(100 + i).to_string()] = spec
+  }
+  for opened in [false, true] {
+    let contract = @contract.parse_contract(
+      Json::object(
+        Map([("fields", Json::object(fields)), ("open", Json::boolean(opened))]),
+      ),
+    )
+    let input = @contract.parse_json("{\"100\":true,\"163\":null}")
+    let bad = @contract.validate(contract, input)
+    assert_eq(bad.length(), 63)
+    assert_eq(bad[62].field, "163")
+    assert_eq(bad[62].reason, "value_outside_domain")
+    bad.clear()
+    let ok = @contract.validate(
+      contract,
+      @contract.parse_json("{\"163\":true,\"100\":false}"),
+    )
+    assert_eq(ok.length(), 62)
+    assert_eq(ok[0].field, "101")
+    assert_eq(ok[61].field, "162")
+    let extra = @contract.validate(
+      contract,
+      @contract.parse_json("{\"z\":true,\"a\":null}"),
+    )
+    assert_eq(extra[0].field, "100")
+    assert_eq(extra[63].reason, "required")
+    if opened {
+      assert_eq(extra.length(), 64)
+    } else {
+      assert_eq(extra.length(), 66)
+      assert_eq(extra[64].field, "a")
+      assert_eq(extra[65].field, "z")
+    }
+  }
+}

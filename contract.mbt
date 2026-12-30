@@ -699,6 +699,55 @@ fn validate_sparse_required(
   values : Map[String, Json],
 ) -> Array[Violation] {
   let ordered = contract.ordered
+  if contract.required_fields.length() == ordered.length() &&
+    values.length() <= 2 {
+    let missing = match contract.missing_fields {
+      Some(template) => template
+      None => {
+        let template : Array[Violation] = ordered.map(entry => {
+          field: entry.0,
+          reason: "required",
+        })
+        contract.missing_fields = Some(template)
+        template
+      }
+    }
+    let result = missing.copy()
+    let mut removed = ordered.length()
+    let mut unknown : String? = None
+    for key, value in values {
+      match ordered.binary_search_by(entry => entry.0.compare(key)) {
+        Ok(index) => {
+          let slot = if index > removed { index - 1 } else { index }
+          if accepts_value(ordered[index].1, value) {
+            result.remove(slot) |> ignore
+            removed = index
+          } else {
+            result[slot] = { field: key, reason: "value_outside_domain", }
+          }
+        }
+        Err(_) =>
+          if !contract.open {
+            match unknown {
+              None => unknown = Some(key)
+              Some(other) => {
+                let (first, last) = if other < key {
+                  (other, key)
+                } else {
+                  (key, other)
+                }
+                result.push({ field: first, reason: "unknown_field", })
+                unknown = Some(last)
+              }
+            }
+          }
+      }
+    }
+    if unknown is Some(key) {
+      result.push({ field: key, reason: "unknown_field", })
+    }
+    return result
+  }
   let supplied : Array[Json?] = Array::make(ordered.length(), None)
   let extra : Array[String] = []
   values.each((key, value) => {

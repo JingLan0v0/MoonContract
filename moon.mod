@@ -1,6 +1,6 @@
 name = "JingLan0v0/contract"
 
-version = "0.1.81"
+version = "0.1.82"
 
 repository = "https://github.com/JingLan0v0/MoonContract"
 
