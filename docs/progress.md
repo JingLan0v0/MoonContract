@@ -1,3 +1,8 @@
+# MoonContract 0.1.82
+
+Published on 2026-12-30. Reuse a private missing-field template when validating sparse records against fully required schemas.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.81
 
 Published on 2026-12-28. Streamline partial record validation and batch migration while keeping preview data independent.

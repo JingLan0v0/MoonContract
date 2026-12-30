@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.82 publication on 2026-12-30
+
+Reuse a private missing-field template when validating sparse records against fully required schemas.
+
+The release source `aeb41e9d37a4253673e3c65dbd37260876264aca` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/52771873015).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.82.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.82) and registry SHA-256 `7c5652ed34c5983352db4bc61403982c61d8b79eff8ccb8198b256261a6fafc9`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.81 publication on 2026-12-28
 
 Streamline partial record validation and batch migration while keeping preview data independent.
