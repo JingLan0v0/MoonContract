@@ -1,3 +1,8 @@
+# MoonContract 0.1.83
+
+Published on 2027-01-02. Check projected target fields before copying sparse multiplication-only migration previews.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.82
 
 Published on 2026-12-30. Reuse a private missing-field template when validating sparse records against fully required schemas.

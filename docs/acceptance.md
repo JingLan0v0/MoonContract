@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.83 publication on 2027-01-02
+
+Check projected target fields before copying sparse multiplication-only migration previews.
+
+The release source `5b66f2a8307114d3c6528f08d545ac1add41df46` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/53286477202).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.83.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.83) and registry SHA-256 `0ea27af57cafd756afa3ef34d5a37aca3894d095179dc7b2c021e3dbdcad8180`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.82 publication on 2026-12-30
 
 Reuse a private missing-field template when validating sparse records against fully required schemas.
