@@ -737,3 +737,34 @@ test "sparse required diagnostics preserve positions and independent results" {
     }
   }
 }
+
+///|
+test "sparse required two-entry validation reuses slots in both orders" {
+  let fields : Map[String, Json] = Map([])
+  let spec = @contract.parse_json(
+    "{\"type\":\"int\",\"required\":true,\"min\":0,\"max\":1000}",
+  )
+  for i in 0..<64 {
+    fields[(100 + i).to_string()] = spec
+  }
+  let contract = @contract.parse_contract(
+    Json::object(Map([("fields", Json::object(fields))])),
+  )
+  let rejected = @contract.validate(
+    contract,
+    @contract.parse_json("{\"163\":2000,\"100\":5}"),
+  )
+  assert_eq(rejected.length(), 63)
+  assert_eq(rejected[0].field, "101")
+  assert_eq(rejected[62].field, "163")
+  assert_eq(rejected[62].reason, "value_outside_domain")
+  let removed = @contract.validate(
+    contract,
+    @contract.parse_json("{\"163\":5,\"100\":2000}"),
+  )
+  assert_eq(removed.length(), 63)
+  assert_eq(removed[0].field, "100")
+  assert_eq(removed[0].reason, "value_outside_domain")
+  assert_eq(removed[62].field, "162")
+  assert_eq(removed[62].reason, "required")
+}

@@ -715,34 +715,41 @@ fn validate_sparse_required(
     let result = missing.copy()
     let mut removed = ordered.length()
     let mut unknown : String? = None
-    for key, value in values {
-      match ordered.binary_search_by(entry => entry.0.compare(key)) {
-        Ok(index) => {
-          let slot = if index > removed { index - 1 } else { index }
-          if accepts_value(ordered[index].1, value) {
-            result.remove(slot) |> ignore
-            removed = index
-          } else {
-            result[slot] = { field: key, reason: "value_outside_domain", }
+    values.each((key, value) => {
+      let mut low = 0
+      let mut high = ordered.length()
+      while low < high {
+        let middle = (low + high) >> 1
+        if ordered.unsafe_get(middle).0.compare(key) < 0 {
+          low = middle + 1
+        } else {
+          high = middle
+        }
+      }
+      if low < ordered.length() && ordered.unsafe_get(low).0 == key {
+        let index = low
+        let slot = if index > removed { index - 1 } else { index }
+        if accepts_value(ordered.unsafe_get(index).1, value) {
+          result.remove(slot) |> ignore
+          removed = index
+        } else {
+          result[slot] = { field: key, reason: "value_outside_domain", }
+        }
+      } else if !contract.open {
+        match unknown {
+          None => unknown = Some(key)
+          Some(other) => {
+            let (first, last) = if other < key {
+              (other, key)
+            } else {
+              (key, other)
+            }
+            result.push({ field: first, reason: "unknown_field", })
+            unknown = Some(last)
           }
         }
-        Err(_) =>
-          if !contract.open {
-            match unknown {
-              None => unknown = Some(key)
-              Some(other) => {
-                let (first, last) = if other < key {
-                  (other, key)
-                } else {
-                  (key, other)
-                }
-                result.push({ field: first, reason: "unknown_field", })
-                unknown = Some(last)
-              }
-            }
-          }
       }
-    }
+    })
     if unknown is Some(key) {
       result.push({ field: key, reason: "unknown_field", })
     }
