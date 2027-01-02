@@ -1,3 +1,8 @@
+# MoonContract 0.1.84
+
+Published on 2027-01-02. Locate sparse input fields by lower bound when validating fully required records.
+See [acceptance evidence](acceptance.md).
+
 # MoonContract 0.1.83
 
 Published on 2027-01-02. Check projected target fields before copying sparse multiplication-only migration previews.

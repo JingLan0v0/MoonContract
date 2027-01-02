@@ -1,5 +1,12 @@
 # Verification evidence
 
+## Mooncakes 0.1.84 publication on 2027-01-02
+
+Locate sparse input fields by lower bound when validating fully required records.
+
+The release source `3cc31e7146b112b9c21d3082717e26471a576292` passed [Windows and Ubuntu CI](https://github.com/JingLan0v0/MoonContract/actions/runs/53319000762).
+The verified [52-file archive](https://download.mooncakes.io/user/JingLan0v0/contract/0.1.84.zip) matches the [Mooncakes package](https://mooncakes.io/docs/JingLan0v0/contract@0.1.84) and registry SHA-256 `b2930736935fb445a8680c42d54eb26bae74807743adf28a3f583300665a5617`. Exact-version anonymous installation and Debug and Release consumer checks passed.
+
 ## Mooncakes 0.1.83 publication on 2027-01-02
 
 Check projected target fields before copying sparse multiplication-only migration previews.
