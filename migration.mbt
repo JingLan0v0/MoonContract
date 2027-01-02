@@ -888,6 +888,56 @@ fn transfer_valid_record(
 }
 
 ///|
+priv struct SparseTargetCheck {
+  fields : Array[(String, Field)]
+}
+
+///|
+fn sparse_target_issues(
+  check : SparseTargetCheck,
+  original : Map[String, Json],
+  numbers : Map[String, NumberConversion],
+) -> Array[Violation]? {
+  let mut issues : Array[Violation]? = None
+  for (name, field) in check.fields {
+    let mut reason = ""
+    match original.get(name) {
+      None => if field.required { reason = "required" }
+      Some(value) => {
+        let migrated = match value {
+          Number(raw, repr~) =>
+            match numbers.get(name) {
+              Some(Multiply(factor)) =>
+                if factor == 1 && repr is None {
+                  value
+                } else {
+                  Json::number(raw.to_int().to_double() * factor.to_double())
+                }
+              _ => value
+            }
+          _ => value
+        }
+        if !accepts_value(field, migrated) {
+          reason = "value_outside_domain"
+        }
+      }
+    }
+    if !reason.is_empty() {
+      let violation : Violation = { field: name, reason, }
+      match issues {
+        None => {
+          let list : Array[Violation] = []
+          list.push(violation)
+          issues = Some(list)
+        }
+        Some(list) => list.push(violation)
+      }
+    }
+  }
+  issues
+}
+
+///|
 fn apply_batch(
   plan : Rehearsal,
   records : Array[Json],
@@ -920,9 +970,32 @@ fn apply_batch(
   let has_drops = !drops.is_empty()
   let rewrite_count = rewrite_fields.length()
   let has_numbers = !numbers.is_empty()
+  let mut multiply_only = has_numbers
+  if multiply_only {
+    for conversion in numbers.values() {
+      match conversion {
+        Multiply(_) => ()
+        Divide(_) => multiply_only = false
+      }
+    }
+  }
   let cache_open_names = include_values && source.open && records.length() >= 8
   let mut name_cache : BatchNameCache? = None
   let has_remaps = !remaps.is_empty()
+  let sparse_target : SparseTargetCheck? = if include_values &&
+    multiply_only &&
+    !has_drops &&
+    !has_remaps &&
+    null_replacement_names.is_empty() &&
+    default_names.is_empty() {
+    match migrated_target {
+      Some(projected) if !projected.ordered.is_empty() =>
+        Some({ fields: projected.ordered, })
+      _ => None
+    }
+  } else {
+    None
+  }
   let transfers = if has_renames &&
     records.length() >= 8 &&
     !source.open &&
@@ -1005,6 +1078,7 @@ fn apply_batch(
       abort("validated record must be an object")
     }
     let mut has_affected_field = false
+    let mut target_prechecked = false
     if original.length() < affected_half {
       for name in original.keys() {
         if rewrite_fields.get(name) is Some(true) {
@@ -1185,6 +1259,15 @@ fn apply_batch(
           original, affected_names, has_drops, drops, numbers, remaps, null_replacement_names,
           default_names,
         )
+      if sparse_copy &&
+        !sparse_noop &&
+        sparse_target is Some(check) &&
+        original.length() > check.fields.length() {
+        if sparse_target_issues(check, original, numbers) is Some(issues) {
+          return check_entry("target_rejected", i, violations_json(issues))
+        }
+        target_prechecked = true
+      }
       let changed : Map[String, Json] = if sparse_noop || rewrite_noop {
         if include_values {
           original.copy()
@@ -1467,7 +1550,7 @@ fn apply_batch(
       unchanged_target is Some(projected) {
       validate(projected, record)
     } else if needs_migration && migrated_target is Some(projected) {
-      if projected.ordered.is_empty() {
+      if target_prechecked || projected.ordered.is_empty() {
         []
       } else {
         validate(projected, updated)

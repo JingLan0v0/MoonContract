@@ -2068,3 +2068,110 @@ test "complete transfers preserve source order and leave missing fields absent" 
   assert_eq(first["details"].stringify(), "{\"z\":1,\"b\":2}")
   assert_eq(last["details"].stringify(), "{\"b\":2}")
 }
+
+///|
+fn sparse_scaled_record(first : Int32, second : Int32) -> String {
+  let mut text = "{\"f00\":" +
+    first.to_string() +
+    ",\"f01\":" +
+    second.to_string()
+  for i in 2..<64 {
+    let padded = if i < 10 { "0" } else { "" }
+    let name = "f" + padded + i.to_string()
+    text += ",\"" + name + "\":" + (i + 1).to_string()
+  }
+  text += "}"
+  text
+}
+
+///|
+test "sparse scaled projections reject invalid targets before copying" {
+  let mut source_text = "{\"fields\":{"
+  let mut target_text = "{\"fields\":{"
+  for i in 0..<64 {
+    let padded = if i < 10 { "0" } else { "" }
+    let name = "f" + padded + i.to_string()
+    if i > 0 {
+      source_text += ","
+      target_text += ","
+    }
+    source_text += "\"" + name + "\":{\"type\":\"int\"}"
+    target_text += "\"" + name + "\":{\"type\":\"int\""
+    if i < 2 {
+      target_text += ",\"max\":100"
+    }
+    target_text += "}"
+  }
+  source_text += "}}"
+  target_text += "}}"
+  let plan = @contract.prepare_rehearsal(
+    @contract.parse_contract(@contract.parse_json(source_text)),
+    @contract.parse_contract(@contract.parse_json(target_text)),
+    @contract.parse_json("{\"scale\":{\"f00\":2,\"f01\":2}}"),
+  )
+  let records = [
+    @contract.parse_json(sparse_scaled_record(10, 20)),
+    @contract.parse_json(sparse_scaled_record(60, 70)),
+    @contract.parse_json(sparse_scaled_record(11, 21)),
+  ]
+  let (out, ready) = plan.run(records)
+  assert_false(ready)
+  guard out is Object(batch) &&
+    batch["records"] is Array(rows) &&
+    rows[0] is Object(first) &&
+    first["details"] is Object(first_preview) &&
+    rows[1] is Object(second) &&
+    rows[2] is Object(third) &&
+    third["details"] is Object(third_preview) &&
+    records[0] is Object(original) &&
+    records[1] is Object(rejected) else {
+    fail("expected sparse scaled previews")
+  }
+  assert_eq(first_preview["f00"], Json::number(20.0))
+  assert_eq(first_preview["f01"], Json::number(40.0))
+  assert_eq(second["outcome"], Json::string("target_rejected"))
+  assert_eq(
+    second["details"].stringify(),
+    "[{\"field\":\"f00\",\"reason\":\"value_outside_domain\"},{\"field\":\"f01\",\"reason\":\"value_outside_domain\"}]",
+  )
+  assert_eq(third_preview["f00"], Json::number(22.0))
+  assert_eq(third_preview["f01"], Json::number(42.0))
+  assert_eq(first_preview.keys().to_array(), original.keys().to_array())
+  assert_eq(original["f00"], Json::number(10.0))
+  assert_eq(original["f01"], Json::number(20.0))
+  assert_eq(rejected["f00"], Json::number(60.0))
+  first_preview["f00"] = Json::number(99.0)
+  assert_eq(original["f00"], Json::number(10.0))
+  assert_eq(third_preview["f00"], Json::number(22.0))
+  let (diag_out, diag_ready) = plan.run(records, diagnostics=true)
+  assert_false(diag_ready)
+  guard diag_out is Object(diag_batch) &&
+    diag_batch["records"] is Array(diag_rows) &&
+    diag_rows[0] is Object(diag_first) &&
+    diag_rows[1] is Object(diag_second) &&
+    diag_rows[2] is Object(diag_third) else {
+    fail("expected sparse scaled diagnostics")
+  }
+  assert_eq(diag_first["outcome"], Json::string("ready"))
+  assert_eq(diag_first["details"], Json::null())
+  assert_eq(diag_second["outcome"], Json::string("target_rejected"))
+  assert_eq(
+    diag_second["details"].stringify(),
+    "[{\"field\":\"f00\",\"reason\":\"value_outside_domain\"},{\"field\":\"f01\",\"reason\":\"value_outside_domain\"}]",
+  )
+  assert_eq(diag_third["outcome"], Json::string("ready"))
+  assert_eq(diag_third["details"], Json::null())
+  let (only_accepted, accepted_ready) = plan.run([
+    records[0],
+    @contract.parse_json(sparse_scaled_record(12, 30)),
+  ])
+  assert_true(accepted_ready)
+  guard only_accepted is Object(accepted_batch) &&
+    accepted_batch["records"] is Array(accepted_rows) &&
+    accepted_rows[1] is Object(accepted_row) &&
+    accepted_row["details"] is Object(accepted_preview) else {
+    fail("expected accepted sparse scaled previews")
+  }
+  assert_eq(accepted_preview["f00"], Json::number(24.0))
+  assert_eq(accepted_preview["f01"], Json::number(60.0))
+}
